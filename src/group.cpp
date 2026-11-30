@@ -514,6 +514,8 @@ void Group::Generate(Sketch *sketch, EntityList *entity, ParamList *param)
             // Get some arbitrary point in the sketch, that will be used
             // as a reference when defining top and bottom faces.
             hEntity pt = { 0 };
+            // Only one of the two points at each vertex gets a line.
+            TagLoopVertexOthers(sketch);
             // Not using range-for here because we're changing the size of entity in the loop.
             for(i = 0; i < entity->n; i++) {
                 Entity *e = &(entity->Get(i));
@@ -522,7 +524,9 @@ void Group::Generate(Sketch *sketch, EntityList *entity, ParamList *param)
                 if(e->IsPoint()) pt = e->h;
 
                 e->CalculateNumerical(/*forExport=*/false);
-                hEntity he = e->h; e = NULL;
+                hEntity he = e->h;
+                bool skip = e->IsPoint() && e->tag;
+                e = NULL;
                 // As soon as I call CopyEntity, e may become invalid! That
                 // adds entities, which may cause a realloc.
                 CopyEntity(sketch, entity, sketch->GetEntity(he), ai, REMAP_BOTTOM,
@@ -533,7 +537,7 @@ void Group::Generate(Sketch *sketch, EntityList *entity, ParamList *param)
                     h.param(0), h.param(1), h.param(2),
                     NO_PARAM, NO_PARAM, NO_PARAM, NO_PARAM, NO_PARAM,
                     CopyAs::N_TRANS);
-                MakeExtrusionLines(sketch, entity, he);
+                if(!skip) MakeExtrusionLines(sketch, entity, he);
             }
             // Remapped versions of that arbitrary point will be used to
             // provide points on the plane faces.
@@ -545,6 +549,8 @@ void Group::Generate(Sketch *sketch, EntityList *entity, ParamList *param)
             Vector axis_pos = sketch->GetEntity(predef.origin)->PointGetNum();
             Vector axis_dir = sketch->GetEntity(predef.entityB)->VectorGetNum();
 
+            // Only one of the two points at each vertex gets a circle.
+            TagLoopVertexOthers(sketch);
             // Not using range-for here because we're changing the size of entity in the loop.
             for(i = 0; i < entity->n; i++) {
                 Entity *e = &(entity->Get(i));
@@ -552,6 +558,7 @@ void Group::Generate(Sketch *sketch, EntityList *entity, ParamList *param)
 
                 e->CalculateNumerical(/*forExport=*/false);
                 hEntity he = e->h;
+                bool skip = e->IsPoint() && e->tag;
 
                 // As soon as I call CopyEntity, e may become invalid! That
                 // adds entities, which may cause a realloc.
@@ -563,7 +570,7 @@ void Group::Generate(Sketch *sketch, EntityList *entity, ParamList *param)
                     CopyAs::NUMERIC);
 
                 e = &(entity->Get(i)); // because we copied.
-                if (e->IsPoint()) {
+                if (e->IsPoint() && !skip) {
                 // for points this copy is used for the circle centers
                     CopyEntity(sketch, entity, sketch->GetEntity(he), 0, REMAP_LATHE_ARC_CENTER,
                         NO_PARAM, NO_PARAM, NO_PARAM,
@@ -601,6 +608,8 @@ void Group::Generate(Sketch *sketch, EntityList *entity, ParamList *param)
                 ai = -1;
                 af = 1;
             }
+            // Only one of the two points at each vertex gets an arc.
+            TagLoopVertexOthers(sketch);
             // Not using range-for here because we're changing the size of entity in the loop.
             for(i = 0; i < entity->n; i++) {
                 Entity *e = &(entity->Get(i));
@@ -611,6 +620,7 @@ void Group::Generate(Sketch *sketch, EntityList *entity, ParamList *param)
 
                 e->CalculateNumerical(/*forExport=*/false);
                 hEntity he = e->h;
+                bool skip = e->IsPoint() && e->tag;
                 // one copy for each end of the revolved surface
                 CopyEntity(sketch, entity, e, ai, REMAP_LATHE_START, h.param(0),
                        h.param(1), h.param(2), h.param(3), h.param(4), h.param(5),
@@ -621,9 +631,17 @@ void Group::Generate(Sketch *sketch, EntityList *entity, ParamList *param)
                        h.param(1), h.param(2), h.param(3), h.param(4), h.param(5),
                        h.param(6), NO_PARAM, CopyAs::N_ROT_AA);
 
-                // Arcs are not generated for revolve groups, for now, because our current arc
-                // entity is not chiral, and dragging a revolve may break the arc by inverting it.
-                // MakeLatheCircles(entity, param, he, axis_pos, axis_dir);
+                // A point gets an arc from its start copy to its end copy,
+                // with a copy of the point for the arc's center. The arc
+                // turns the way the angle does; see OrientRevolveArcs().
+                e = &(entity->Get(i)); // because we copied.
+                if(e->IsPoint() && !skip) {
+                    CopyEntity(sketch, entity, e, 0, REMAP_LATHE_ARC_CENTER,
+                        NO_PARAM, NO_PARAM, NO_PARAM,
+                        NO_PARAM, NO_PARAM, NO_PARAM, NO_PARAM, NO_PARAM,
+                        CopyAs::NUMERIC);
+                    MakeLatheCircles(sketch, entity, param, he, axis_pos, axis_dir);
+                }
                 MakeLatheSurfacesSelectable(sketch, entity, he, axis_dir);
             }
             MakeRevolveEndFaces(sketch, entity, pt, ai, af);
@@ -879,6 +897,58 @@ hEntity Group::Remap(hEntity in, int copyNumber) {
     return h.entity(it->second.v);
 }
 
+// The closed loops of the sketch (opA), joined up and turned the same way,
+// are what the shell is made from: each curve gives its side edge at its
+// finish point (SShell::MakeFromExtrusionOf()). They turn counterclockwise
+// about their normal, but that comes from the curves' geometry and can flip
+// as the sketch is dragged; measured against the workplane's normal, which
+// can't, the same one of the two points at each vertex is kept: the finish
+// of the curve arriving there, or when the loops turn the other way, the
+// start of the curve leaving it.
+bool Group::LoopsKeepFinish(Sketch *sketch, const SBezierLoopSet *sbls) const {
+    Group *src = sketch->group.FindByIdNoOops(opA);
+    if(src == NULL || src->type != Type::DRAWING_WORKPLANE) return true;
+    Entity *wp = sketch->entity.FindByIdNoOops(src->h.entity(0));
+    if(wp == NULL) return true;
+    return sbls->normal.Dot(wp->Normal()->NormalN()) >= 0;
+}
+
+// The vertices of the sketch's closed loops, with the point at each that
+// gets this group's line (circle, arc) and the other one. Points on open
+// curves aren't at a vertex, nor are any points of a sketch whose loops
+// aren't closed.
+void Group::LoopVertices(Sketch *sketch, std::vector<LoopVertex> *verts) const {
+    Group *src = sketch->group.FindByIdNoOops(opA);
+    if(src == NULL) return;
+    for(const SBezierLoopSet &sbls : src->bezierLoops.l) {
+        bool keepFinish = LoopsKeepFinish(sketch, &sbls);
+        for(const SBezierLoop &sbl : sbls.l) {
+            int n = sbl.l.n;
+            for(int j = 0; j < n; j++) {
+                // Curve a finishes where b starts.
+                const SBezier &a = sbl.l[j], &b = sbl.l[WRAP(j + 1, n)];
+                if(a.finishPt == 0 || b.startPt == 0 || a.finishPt == b.startPt) continue;
+                hEntity fa = { a.finishPt }, sb = { b.startPt };
+                verts->push_back(keepFinish ? LoopVertex{ fa, sb } : LoopVertex{ sb, fa });
+            }
+        }
+    }
+}
+
+// Tag the points of the sketch that get no line (circle, arc), so Generate()
+// can skip them; the other point at their vertex gets it.
+void Group::TagLoopVertexOthers(Sketch *sketch) const {
+    for(Entity &e : sketch->entity) {
+        if(e.group == opA) e.tag = 0;
+    }
+    std::vector<LoopVertex> verts;
+    LoopVertices(sketch, &verts);
+    for(const LoopVertex &lv : verts) {
+        Entity *e = sketch->entity.FindByIdNoOops(lv.other);
+        if(e != NULL) e->tag = 1;
+    }
+}
+
 void Group::MakeExtrusionLines(Sketch *sketch, EntityList *el, hEntity in) {
     Entity *ep = sketch->GetEntity(in);
 
@@ -925,17 +995,20 @@ void Group::MakeLatheCircles(Sketch *sketch, EntityList *el, ParamList *param, h
     Entity en = {};
     en.sketch = sketch;
     if(ep->IsPoint()) {
-        // A point gets revolved to form an arc.
+        // A point gets revolved to form an arc: a full circle for a lathe,
+        // from the start copy to the end copy for a revolve.
         en.point[0] = Remap(ep->h, REMAP_LATHE_ARC_CENTER);
         en.point[1] = Remap(ep->h, REMAP_LATHE_START);
-        en.point[2] = en.point[1]; //Remap(ep->h, REMAP_LATHE_END);
+        en.point[2] = (type == Type::REVOLVE) ? Remap(ep->h, REMAP_LATHE_END) : en.point[1];
 
-        // Get arc center and point on arc.
+        // Get arc center and point on arc. The sketch's own point, since a
+        // revolve's copies move with its angle; turning about the axis
+        // keeps its distance along the axis and from it.
         Entity *pc = sketch->GetEntity(en.point[0]);
-        Entity *pp = sketch->GetEntity(en.point[1]);
+        Vector pp = ep->PointGetNum();
 
         // Project arc point to the revolution axis and use it for arc center.
-        double k = pp->numPoint.Minus(pt).Dot(axis) / axis.Dot(axis);
+        double k = pp.Minus(pt).Dot(axis) / axis.Dot(axis);
         pc->numPoint = pt.Plus(axis.ScaledBy(k));
 
         // Create arc entity.
@@ -954,8 +1027,8 @@ void Group::MakeLatheCircles(Sketch *sketch, EntityList *el, ParamList *param, h
         n.style = en.style;
         n.type = Entity::Type::NORMAL_N_COPY;
 
-        // Create basis for the normal.
-        Vector nu = pp->numPoint.Minus(pc->numPoint).WithMagnitude(1.0);
+        // Create basis for the normal, which is along the axis.
+        Vector nu = pp.Minus(pc->numPoint).WithMagnitude(1.0);
         Vector nv = nu.Cross(axis).WithMagnitude(1.0);
         n.numNormal = Quaternion::From(nv, nu);
 
@@ -965,6 +1038,32 @@ void Group::MakeLatheCircles(Sketch *sketch, EntityList *el, ParamList *param, h
         el->Add(&n);
         en.normal = n.h;
         el->Add(&en);
+    }
+}
+
+// A revolve's arc runs counterclockwise about its normal, from the start copy
+// of a point to its end copy. The copies are the point turned about the axis
+// by multiples of the angle (param 3), which is negative when the revolve is
+// dragged the other way, so the normal must be the axis, or its reverse when
+// the angle is negative; the arc keeps its points. Entities are generated
+// with the group's parameters at their defaults, so this is set once they
+// have their real values: after the last values are restored, and after a
+// solve.
+void Group::OrientRevolveArcs(Sketch *sketch) {
+    if(type != Type::REVOLVE) return;
+    Param *angle = sketch->param.FindByIdNoOops(h.param(3));
+    Entity *ax   = sketch->entity.FindByIdNoOops(predef.entityB);
+    if(angle == NULL || ax == NULL) return;
+    Vector want = ax->VectorGetNum();
+    if(angle->val < 0) want = want.ScaledBy(-1);
+    for(Entity &e : sketch->entity) {
+        if(e.group != h || e.type != Entity::Type::ARC_OF_CIRCLE) continue;
+        Entity *n = sketch->entity.FindByIdNoOops(e.normal);
+        if(n == NULL || n->type != Entity::Type::NORMAL_N_COPY) continue;
+        Quaternion q = n->numNormal;
+        if(q.RotationN().Dot(want) < 0) {
+            n->numNormal = Quaternion::From(q.RotationU(), q.RotationV().ScaledBy(-1));
+        }
     }
 }
 

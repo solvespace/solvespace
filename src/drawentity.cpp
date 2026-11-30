@@ -266,19 +266,25 @@ void Entity::ComputeInterpolatingSpline(SBezierList *sbl, bool periodic) const {
     Vector ctrl_s = {};
     Vector ctrl_f = {};
     Vector pt[MAX_N+4];
+    hEntity ptH[MAX_N+4];   // the point entity at each on-curve point
     if(periodic) {
         for(i = 0; i < ep + 3; i++) {
-            pt[i] = Owner()->GetEntity(point[i])->PointGetNum();
+            pt[i]  = Owner()->GetEntity(point[i])->PointGetNum();
+            ptH[i] = point[i];
         }
+        ptH[i]  = point[0];
         pt[i++] = Owner()->GetEntity(point[0])->PointGetNum();
     } else {
         ctrl_s = Owner()->GetEntity(point[1])->PointGetNum();
         ctrl_f = Owner()->GetEntity(point[ep+2])->PointGetNum();
         j = 0;
+        ptH[j]  = point[0];
         pt[j++] = Owner()->GetEntity(point[0])->PointGetNum();
         for(i = 2; i <= ep + 1; i++) {
+            ptH[j]  = point[i];
             pt[j++] = Owner()->GetEntity(point[i])->PointGetNum();
         }
+        ptH[j]  = point[ep+3];
         pt[j++] = Owner()->GetEntity(point[ep+3])->PointGetNum();
     }
 
@@ -382,6 +388,8 @@ void Entity::ComputeInterpolatingSpline(SBezierList *sbl, bool periodic) const {
             p2 = p3.Minus({Xx[i], Xy[i], Xz[i]});
         }
         SBezier sb = SBezier::From(p0, p1, p2, p3);
+        sb.startPt  = ptH[i].v;
+        sb.finishPt = ptH[i+1].v;
         sbl->l.Add(&sb);
     }
 }
@@ -396,7 +404,9 @@ void Entity::GenerateBezierCurves(SBezierList *sbl) const {
             Vector a = Owner()->GetEntity(point[0])->PointGetNum();
             Vector b = Owner()->GetEntity(point[1])->PointGetNum();
             sb = SBezier::From(a, b);
-            sb.entity = h.v;
+            sb.entity   = h.v;
+            sb.startPt  = point[0].v;
+            sb.finishPt = point[1].v;
             sbl->l.Add(&sb);
             break;
         }
@@ -441,6 +451,7 @@ void Entity::GenerateBezierCurves(SBezierList *sbl) const {
             }
             dtheta /= n;
 
+            int first = sbl->l.n;
             for(i = 0; i < n; i++) {
                 double s, c;
 
@@ -466,6 +477,12 @@ void Entity::GenerateBezierCurves(SBezierList *sbl) const {
                 SBezier sb = SBezier::From(p0, p1, p2);
                 sb.weight[1] = cos(dtheta/2);
                 sbl->l.Add(&sb);
+            }
+            // An arc runs from point[1] to point[2]; the joins between its
+            // pieces have no point. A circle has none.
+            if(type == Type::ARC_OF_CIRCLE) {
+                sbl->l[first].startPt         = point[1].v;
+                sbl->l[sbl->l.n - 1].finishPt = point[2].v;
             }
             break;
         }
