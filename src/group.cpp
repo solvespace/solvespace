@@ -608,6 +608,8 @@ void Group::Generate(Sketch *sketch, EntityList *entity, ParamList *param)
                 ai = -1;
                 af = 1;
             }
+            // Only one of the two points at each vertex gets an arc.
+            TagLoopVertexOthers(sketch);
             // Not using range-for here because we're changing the size of entity in the loop.
             for(i = 0; i < entity->n; i++) {
                 Entity *e = &(entity->Get(i));
@@ -618,6 +620,7 @@ void Group::Generate(Sketch *sketch, EntityList *entity, ParamList *param)
 
                 e->CalculateNumerical(/*forExport=*/false);
                 hEntity he = e->h;
+                bool skip = e->IsPoint() && e->tag;
                 // one copy for each end of the revolved surface
                 CopyEntity(sketch, entity, e, ai, REMAP_LATHE_START, h.param(0),
                        h.param(1), h.param(2), h.param(3), h.param(4), h.param(5),
@@ -628,9 +631,17 @@ void Group::Generate(Sketch *sketch, EntityList *entity, ParamList *param)
                        h.param(1), h.param(2), h.param(3), h.param(4), h.param(5),
                        h.param(6), NO_PARAM, CopyAs::N_ROT_AA);
 
-                // Arcs are not generated for revolve groups, for now, because our current arc
-                // entity is not chiral, and dragging a revolve may break the arc by inverting it.
-                // MakeLatheCircles(entity, param, he, axis_pos, axis_dir);
+                // A point gets an arc from its start copy to its end copy,
+                // with a copy of the point for the arc's center. The arc
+                // turns the way the angle does; see OrientRevolveArcs().
+                e = &(entity->Get(i)); // because we copied.
+                if(e->IsPoint() && !skip) {
+                    CopyEntity(sketch, entity, e, 0, REMAP_LATHE_ARC_CENTER,
+                        NO_PARAM, NO_PARAM, NO_PARAM,
+                        NO_PARAM, NO_PARAM, NO_PARAM, NO_PARAM, NO_PARAM,
+                        CopyAs::NUMERIC);
+                    MakeLatheCircles(sketch, entity, param, he, axis_pos, axis_dir);
+                }
                 MakeLatheSurfacesSelectable(sketch, entity, he, axis_dir);
             }
             MakeRevolveEndFaces(sketch, entity, pt, ai, af);
@@ -984,17 +995,20 @@ void Group::MakeLatheCircles(Sketch *sketch, EntityList *el, ParamList *param, h
     Entity en = {};
     en.sketch = sketch;
     if(ep->IsPoint()) {
-        // A point gets revolved to form an arc.
+        // A point gets revolved to form an arc: a full circle for a lathe,
+        // from the start copy to the end copy for a revolve.
         en.point[0] = Remap(ep->h, REMAP_LATHE_ARC_CENTER);
         en.point[1] = Remap(ep->h, REMAP_LATHE_START);
-        en.point[2] = en.point[1]; //Remap(ep->h, REMAP_LATHE_END);
+        en.point[2] = (type == Type::REVOLVE) ? Remap(ep->h, REMAP_LATHE_END) : en.point[1];
 
-        // Get arc center and point on arc.
+        // Get arc center and point on arc. The sketch's own point, since a
+        // revolve's copies move with its angle; turning about the axis
+        // keeps its distance along the axis and from it.
         Entity *pc = sketch->GetEntity(en.point[0]);
-        Entity *pp = sketch->GetEntity(en.point[1]);
+        Vector pp = ep->PointGetNum();
 
         // Project arc point to the revolution axis and use it for arc center.
-        double k = pp->numPoint.Minus(pt).Dot(axis) / axis.Dot(axis);
+        double k = pp.Minus(pt).Dot(axis) / axis.Dot(axis);
         pc->numPoint = pt.Plus(axis.ScaledBy(k));
 
         // Create arc entity.
@@ -1013,8 +1027,8 @@ void Group::MakeLatheCircles(Sketch *sketch, EntityList *el, ParamList *param, h
         n.style = en.style;
         n.type = Entity::Type::NORMAL_N_COPY;
 
-        // Create basis for the normal.
-        Vector nu = pp->numPoint.Minus(pc->numPoint).WithMagnitude(1.0);
+        // Create basis for the normal, which is along the axis.
+        Vector nu = pp.Minus(pc->numPoint).WithMagnitude(1.0);
         Vector nv = nu.Cross(axis).WithMagnitude(1.0);
         n.numNormal = Quaternion::From(nv, nu);
 
@@ -1024,6 +1038,32 @@ void Group::MakeLatheCircles(Sketch *sketch, EntityList *el, ParamList *param, h
         el->Add(&n);
         en.normal = n.h;
         el->Add(&en);
+    }
+}
+
+// A revolve's arc runs counterclockwise about its normal, from the start copy
+// of a point to its end copy. The copies are the point turned about the axis
+// by multiples of the angle (param 3), which is negative when the revolve is
+// dragged the other way, so the normal must be the axis, or its reverse when
+// the angle is negative; the arc keeps its points. Entities are generated
+// with the group's parameters at their defaults, so this is set once they
+// have their real values: after the last values are restored, and after a
+// solve.
+void Group::OrientRevolveArcs(Sketch *sketch) {
+    if(type != Type::REVOLVE) return;
+    Param *angle = sketch->param.FindByIdNoOops(h.param(3));
+    Entity *ax   = sketch->entity.FindByIdNoOops(predef.entityB);
+    if(angle == NULL || ax == NULL) return;
+    Vector want = ax->VectorGetNum();
+    if(angle->val < 0) want = want.ScaledBy(-1);
+    for(Entity &e : sketch->entity) {
+        if(e.group != h || e.type != Entity::Type::ARC_OF_CIRCLE) continue;
+        Entity *n = sketch->entity.FindByIdNoOops(e.normal);
+        if(n == NULL || n->type != Entity::Type::NORMAL_N_COPY) continue;
+        Quaternion q = n->numNormal;
+        if(q.RotationN().Dot(want) < 0) {
+            n->numNormal = Quaternion::From(q.RotationU(), q.RotationV().ScaledBy(-1));
+        }
     }
 }
 

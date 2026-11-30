@@ -73,18 +73,18 @@ static void RetargetHandle(hEntity *h, const std::map<uint32_t, uint32_t> &alias
 }
 
 // Where two curves of a sketch meet there are two coincident points, and an
-// extrusion or lathe makes its line (circle, with a center and normal) for
-// only one of them (Group::LoopVertices()). Which one can change: when a
-// loop is dragged from inside another to outside it (a hole becomes an
-// outline) it turns the other way; when the base group has no workplane to
-// measure the loops' direction against; when the sketch was open, so every
-// point had its line. Files saved before 3.3 have both. In all of these,
-// constraints and later groups that use the other point's entity would be
-// pruned: move them onto the entity that is made, and drop constraints that
-// become duplicates. aliases collects old -> new handles over one
-// regeneration, so copies of those entities in later groups (translate,
-// rotate) follow too. Call after g->Generate() and before g's constraints
-// are checked.
+// extrusion, lathe or revolve makes its line (circle, arc, with a center and
+// normal) for only one of them (Group::LoopVertices()). Which one can
+// change: when a loop is dragged from inside another to outside it (a hole
+// becomes an outline) it turns the other way; when the base group has no
+// workplane to measure the loops' direction against; when the sketch was
+// open, so every point had its line. Files saved before 3.3 have both. In
+// all of these, constraints and later groups that use the other point's
+// entity would be pruned: move them onto the entity that is made, and drop
+// constraints that become duplicates. aliases collects old -> new handles
+// over one regeneration, so copies of those entities in later groups
+// (translate, rotate) follow too. Call after g->Generate() and before g's
+// constraints are checked.
 void Sketch::RetargetVertexDuplicates(Group *g, std::map<uint32_t, uint32_t> *aliases,
                                       bool *tagged) {
     size_t before = aliases->size();
@@ -94,7 +94,7 @@ void Sketch::RetargetVertexDuplicates(Group *g, std::map<uint32_t, uint32_t> *al
     std::vector<int> kinds;
     if(g->type == Group::Type::EXTRUDE) {
         kinds = { Group::REMAP_PT_TO_LINE };
-    } else if(g->type == Group::Type::LATHE) {
+    } else if(g->type == Group::Type::LATHE || g->type == Group::Type::REVOLVE) {
         kinds = { Group::REMAP_PT_TO_ARC, Group::REMAP_LATHE_ARC_CENTER,
                   Group::REMAP_PT_TO_NORMAL };
     }
@@ -363,8 +363,9 @@ void Sketch::GenerateEntities(const GenerateOptions &opts, GenerateResult *resul
         // Regenerate the group
         g->Generate(this, &entity, &param);
 
-        // Move references to the lines (circles) an extrusion (lathe) made
-        // for the other point of a vertex onto the ones it makes now.
+        // Move references to the lines (circles, arcs) an extrusion (lathe,
+        // revolve) made for the other point of a vertex onto the ones it
+        // makes now.
         RetargetVertexDuplicates(g, &vertexAliases, &constraintsTagged);
 
         // Regenerate constraints, tagging any dead ones for pruning
@@ -408,6 +409,7 @@ void Sketch::GenerateEntities(const GenerateOptions &opts, GenerateResult *resul
                 newp->free = prevp->free;
             }
         }
+        g->OrientRevolveArcs(this);
 
         // A named parameter given by an expression gets its value from the
         // (already solved) parameters of earlier groups. If a name isn't
@@ -437,6 +439,7 @@ void Sketch::GenerateEntities(const GenerateOptions &opts, GenerateResult *resul
                     SolveGroup(hg, opts.sys, opts.dragged, opts.andFindFree,
                                opts.timeoutRedundantConstr);
                     constraint.ClearTags();
+                    g->OrientRevolveArcs(this);
                     g->GenerateLoops(this);
                 }
             } else {

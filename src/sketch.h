@@ -355,6 +355,7 @@ public:
     bool LoopsKeepFinish(Sketch *sketch, const SBezierLoopSet *sbls) const;
     void LoopVertices(Sketch *sketch, std::vector<LoopVertex> *verts) const;
     void TagLoopVertexOthers(Sketch *sketch) const;
+    void OrientRevolveArcs(Sketch *sketch);
     void MakeExtrusionLines(Sketch *sketch, EntityList *el, hEntity in);
     void MakeLatheCircles(Sketch *sketch, EntityList *el, ParamList *param, hEntity in,
                           Vector pt, Vector axis);
