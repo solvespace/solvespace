@@ -352,6 +352,7 @@ public:
         REMAP_LATHE_ARC_CENTER = 1010,
     };
     hEntity Remap(hEntity in, int copyNumber);
+    hEntity RemapIfMade(hEntity in, int copyNumber) const;
     bool LoopsKeepFinish(Sketch *sketch, const SBezierLoopSet *sbls) const;
     void LoopVertices(Sketch *sketch, std::vector<LoopVertex> *verts) const;
     void TagLoopVertexOthers(Sketch *sketch) const;

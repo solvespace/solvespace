@@ -388,6 +388,7 @@ void Entity::ComputeInterpolatingSpline(SBezierList *sbl, bool periodic) const {
             p2 = p3.Minus({Xx[i], Xy[i], Xz[i]});
         }
         SBezier sb = SBezier::From(p0, p1, p2, p3);
+        sb.entity   = h.v;
         sb.startPt  = ptH[i].v;
         sb.finishPt = ptH[i+1].v;
         sbl->l.Add(&sb);
@@ -476,6 +477,7 @@ void Entity::GenerateBezierCurves(SBezierList *sbl) const {
 
                 SBezier sb = SBezier::From(p0, p1, p2);
                 sb.weight[1] = cos(dtheta/2);
+                sb.entity    = h.v;
                 sbl->l.Add(&sb);
             }
             // An arc runs from point[1] to point[2]; the joins between its

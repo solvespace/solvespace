@@ -755,6 +755,7 @@ SCurve SCurve::FromTransformationOf(SCurve *a, Vector t,
     ret.exact = (a->exact).TransformedBy(t, q, scale);
     ret.surfA = a->surfA;
     ret.surfB = a->surfB;
+    ret.entity = a->entity;
 
     SCurvePt *p;
     ret.pts.ReserveMore(a->pts.n);

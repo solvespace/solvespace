@@ -84,6 +84,8 @@ void Group::GenerateLoops(Sketch *sketch) {
     }
 }
 
+// For a copy of a shell made by group g (step and repeat, linked): its faces
+// and edges become g's copies of their entities.
 void SShell::RemapFaces(Group *g, int remap) {
     for(SSurface &ss : surface){
         hEntity face = { ss.face };
@@ -91,6 +93,10 @@ void SShell::RemapFaces(Group *g, int remap) {
 
         face = g->Remap(face, remap);
         ss.face = face.v;
+    }
+    for(SCurve &sc : curve) {
+        if(sc.entity == 0) continue;
+        sc.entity = g->RemapIfMade({ sc.entity }, remap).v;
     }
 }
 
@@ -264,7 +270,7 @@ bool Group::GenerateShellAndMesh(Sketch *sketch) {
         for(sbls = sblss->l.First(); sbls; sbls = sblss->l.NextAfter(sbls)) {
             int is = thisShell.surface.n;
             // Extrude this outer contour (plus its inner contours, if present)
-            thisShell.MakeFromExtrusionOf(sbls, tbot, ttop, color);
+            thisShell.MakeFromExtrusionOf(sbls, tbot, ttop, color, sketch, this);
 
             // And for any plane faces, annotate the model with the entity for
             // that face, so that the user can select them with the mouse.

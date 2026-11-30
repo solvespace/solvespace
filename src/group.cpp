@@ -883,6 +883,14 @@ void Group::GenerateEquations(Sketch *sketch, IdList<Equation,hEquation> *l) {
     }
 }
 
+// Like Remap(), but for looking up an entity the group may have made: it
+// doesn't add to the remap table, and gives NO_ENTITY if there's no entry.
+hEntity Group::RemapIfMade(hEntity in, int copyNumber) const {
+    auto it = remap.find({ in, copyNumber });
+    if(it == remap.end()) return Entity::NO_ENTITY;
+    return h.entity(it->second.v);
+}
+
 hEntity Group::Remap(hEntity in, int copyNumber) {
     auto it = remap.find({ in, copyNumber });
     if(it == remap.end()) {

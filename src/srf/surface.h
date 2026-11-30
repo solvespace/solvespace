@@ -225,6 +225,11 @@ public:
     hSSurface       surfA;
     hSSurface       surfB;
 
+    // The sketch entity this edge was made from (an extrusion's line, a
+    // copy of a sketch curve, a lathe's circle...), or 0. Kept through
+    // Booleans, so the user can pick an edge by its entity.
+    uint32_t        entity;
+
     static SCurve FromTransformationOf(SCurve *a, Vector t,
                                        Quaternion q, double scale);
     SCurve MakeCopySplitAgainst(SShell *agnstA, SShell *agnstB,
@@ -416,8 +421,10 @@ public:
 
     bool                        booleanFailed;
 
+    // With a group, edges get the entities it made for them (SCurve::entity)
     void MakeFromExtrusionOf(SBezierLoopSet *sbls, Vector t0, Vector t1,
-                             RgbaColor color);
+                             RgbaColor color, Sketch *sketch = NULL,
+                             Group *group = NULL);
     bool CheckNormalAxisRelationship(SBezierLoopSet *sbls, Vector pt, Vector axis, double da, double dx);
     // The faces of the surfaces are the group's entities in the sketch
     void MakeFromRevolutionOf(SBezierLoopSet *sbls, Vector pt, Vector axis,
