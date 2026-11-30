@@ -197,9 +197,10 @@ void SShell::MakeFromHelicalRevolutionOf(SBezierLoopSet *sbls, Vector pt, Vector
     int sections = (int)(fabs(anglef - angles) / (PI / 2) + 1);
     double wedge = (anglef - angles) / sections;
     int startMapping = Group::REMAP_LATHE_START, endMapping = Group::REMAP_LATHE_END;
-    // Edges get their entities for a revolve, not (yet) a helix, which has
-    // none for them.
-    Group *tagGroup = (group->type == Group::Type::REVOLVE) ? group : NULL;
+    // The edges at a vertex get the revolve's arc; a helix makes no entities
+    // for them (yet). The copies of the sketch's curves at the two ends are
+    // edges of both.
+    Group *arcGroup = (group->type == Group::Type::REVOLVE) ? group : NULL;
 
     if(CheckNormalAxisRelationship(sbls, pt, axis, anglef-angles, distf-dists)) {
         swap(angles, anglef);
@@ -332,7 +333,7 @@ void SShell::MakeFromHelicalRevolutionOf(SBezierLoopSet *sbls, Vector pt, Vector
                     // The copies of the sketch's curve at the two ends are
                     // edges; those between the sections aren't.
                     if(j == 0 || j == sections) {
-                        sc.entity = EdgeEntity(sketch, tagGroup, sb->entity,
+                        sc.entity = EdgeEntity(sketch, group, sb->entity,
                                                (j == 0) ? startMapping : endMapping);
                     }
 
@@ -350,7 +351,7 @@ void SShell::MakeFromHelicalRevolutionOf(SBezierLoopSet *sbls, Vector pt, Vector
                     (sc.exact).MakePwlInto(&(sc.pts));
                     sc.surfA    = hs1; // end cap
                     sc.surfB    = hs0; // staring cap
-                    sc.entity   = EdgeEntity(sketch, tagGroup, sb->entity, startMapping);
+                    sc.entity   = EdgeEntity(sketch, group, sb->entity, startMapping);
                     hSCurve hcb = curve.AddAndAssignId(&sc);
 
                     STrimBy stb;
@@ -379,8 +380,8 @@ void SShell::MakeFromHelicalRevolutionOf(SBezierLoopSet *sbls, Vector pt, Vector
                     sc.surfA = revs[j];
                     sc.surfB = revsp[j];
                     // The arc where the previous curve meets this one
-                    sc.entity = EdgeEntity(sketch, tagGroup,
-                                           VertexPoint(sketch, tagGroup, sbls,
+                    sc.entity = EdgeEntity(sketch, arcGroup,
+                                           VertexPoint(sketch, arcGroup, sbls,
                                                        sbl->l[WRAP(i - 1, sbl->l.n)], *sb),
                                            Group::REMAP_PT_TO_ARC);
 
