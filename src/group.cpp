@@ -549,6 +549,8 @@ void Group::Generate(Sketch *sketch, EntityList *entity, ParamList *param)
             Vector axis_pos = sketch->GetEntity(predef.origin)->PointGetNum();
             Vector axis_dir = sketch->GetEntity(predef.entityB)->VectorGetNum();
 
+            // Only one of the two points at each vertex gets a circle.
+            TagLoopVertexOthers(sketch);
             // Not using range-for here because we're changing the size of entity in the loop.
             for(i = 0; i < entity->n; i++) {
                 Entity *e = &(entity->Get(i));
@@ -556,6 +558,7 @@ void Group::Generate(Sketch *sketch, EntityList *entity, ParamList *param)
 
                 e->CalculateNumerical(/*forExport=*/false);
                 hEntity he = e->h;
+                bool skip = e->IsPoint() && e->tag;
 
                 // As soon as I call CopyEntity, e may become invalid! That
                 // adds entities, which may cause a realloc.
@@ -567,7 +570,7 @@ void Group::Generate(Sketch *sketch, EntityList *entity, ParamList *param)
                     CopyAs::NUMERIC);
 
                 e = &(entity->Get(i)); // because we copied.
-                if (e->IsPoint()) {
+                if (e->IsPoint() && !skip) {
                 // for points this copy is used for the circle centers
                     CopyEntity(sketch, entity, sketch->GetEntity(he), 0, REMAP_LATHE_ARC_CENTER,
                         NO_PARAM, NO_PARAM, NO_PARAM,
