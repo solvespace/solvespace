@@ -76,6 +76,7 @@ void SBezier::Reverse() {
         swap(ctrl[i], ctrl[deg-i]);
         swap(weight[i], weight[deg-i]);
     }
+    swap(startPt, finishPt);
 }
 
 void SBezier::ScaleSelfBy(double s) {
