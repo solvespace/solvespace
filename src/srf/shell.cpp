@@ -14,12 +14,33 @@ typedef struct {
 } TrimLine;
 
 
-void SShell::MakeFromExtrusionOf(SBezierLoopSet *sbls, Vector t0, Vector t1, RgbaColor color)
+// The entity group made as copy copyNumber of sketch entity he, for an edge
+// to be tagged with (SCurve::entity), or 0 if there's none.
+static uint32_t EdgeEntity(Sketch *sketch, Group *group, uint32_t he, int copyNumber) {
+    if(sketch == NULL || group == NULL || he == 0) return 0;
+    hEntity r = group->RemapIfMade({ he }, copyNumber);
+    if(r == Entity::NO_ENTITY || sketch->entity.FindByIdNoOops(r) == NULL) return 0;
+    return r.v;
+}
+
+// Where curve a of loop set sbls finishes and b starts, the point that got
+// the group's line, circle or arc for that vertex (see
+// Group::LoopVertices()); 0 inside a curve, as between the pieces of an arc.
+static uint32_t VertexPoint(Sketch *sketch, Group *group, const SBezierLoopSet *sbls,
+                            const SBezier &a, const SBezier &b) {
+    if(group == NULL || a.finishPt == 0 || b.startPt == 0) return 0;
+    return group->LoopsKeepFinish(sketch, sbls) ? a.finishPt : b.startPt;
+}
+
+void SShell::MakeFromExtrusionOf(SBezierLoopSet *sbls, Vector t0, Vector t1, RgbaColor color,
+                                 Sketch *sketch, Group *group)
 {
     // Make the extrusion direction consistent with respect to the normal
-    // of the sketch we're extruding.
+    // of the sketch we're extruding. t0 is the bottom unless swapped.
+    int remap0 = Group::REMAP_BOTTOM, remap1 = Group::REMAP_TOP;
     if((t0.Minus(t1)).Dot(sbls->normal) < 0) {
         swap(t0, t1);
+        swap(remap0, remap1);
     }
 
     // Define a coordinate system to contain the original sketch, and get
@@ -55,7 +76,9 @@ void SShell::MakeFromExtrusionOf(SBezierLoopSet *sbls, Vector t0, Vector t1, Rgb
         SBezier *sb;
         List<TrimLine> trimLines = {};
 
-        for(sb = sbl->l.First(); sb; sb = sbl->l.NextAfter(sb)) {
+        int ic = 0;
+        for(sb = sbl->l.First(); sb; sb = sbl->l.NextAfter(sb), ic++) {
+            const SBezier &sbn = sbl->l[WRAP(ic + 1, sbl->l.n)];
             // Generate the surface of extrusion of this curve, and add
             // it to the list
             SSurface ss = SSurface::FromExtrusionOf(sb, t0, t1);
@@ -69,6 +92,7 @@ void SShell::MakeFromExtrusionOf(SBezierLoopSet *sbls, Vector t0, Vector t1, Rgb
             (sc.exact).MakePwlInto(&(sc.pts));
             sc.surfA = hs0;
             sc.surfB = hsext;
+            sc.entity = EdgeEntity(sketch, group, sb->entity, remap0);
             hSCurve hc0 = curve.AddAndAssignId(&sc);
 
             sc = {};
@@ -77,6 +101,7 @@ void SShell::MakeFromExtrusionOf(SBezierLoopSet *sbls, Vector t0, Vector t1, Rgb
             (sc.exact).MakePwlInto(&(sc.pts));
             sc.surfA = hs1;
             sc.surfB = hsext;
+            sc.entity = EdgeEntity(sketch, group, sb->entity, remap1);
             hSCurve hc1 = curve.AddAndAssignId(&sc);
 
             STrimBy stb0, stb1;
@@ -98,6 +123,8 @@ void SShell::MakeFromExtrusionOf(SBezierLoopSet *sbls, Vector t0, Vector t1, Rgb
             sc.isExact = true;
             sc.exact = SBezier::From(pt.Plus(t0), pt.Plus(t1));
             (sc.exact).MakePwlInto(&(sc.pts));
+            sc.entity = EdgeEntity(sketch, group, VertexPoint(sketch, group, sbls, *sb, sbn),
+                                   Group::REMAP_PT_TO_LINE);
             hSCurve hl = curve.AddAndAssignId(&sc);
             // save this for later
             TrimLine tl;
@@ -170,6 +197,10 @@ void SShell::MakeFromHelicalRevolutionOf(SBezierLoopSet *sbls, Vector pt, Vector
     int sections = (int)(fabs(anglef - angles) / (PI / 2) + 1);
     double wedge = (anglef - angles) / sections;
     int startMapping = Group::REMAP_LATHE_START, endMapping = Group::REMAP_LATHE_END;
+    // The edges at a vertex get the revolve's arc; a helix makes no entities
+    // for them (yet). The copies of the sketch's curves at the two ends are
+    // edges of both.
+    Group *arcGroup = (group->type == Group::Type::REVOLVE) ? group : NULL;
 
     if(CheckNormalAxisRelationship(sbls, pt, axis, anglef-angles, distf-dists)) {
         swap(angles, anglef);
@@ -239,7 +270,7 @@ void SShell::MakeFromHelicalRevolutionOf(SBezierLoopSet *sbls, Vector pt, Vector
                     if(sb->entity != 0) {
                         hEntity he;
                         he.v          = sb->entity;
-                        hEntity hface = group->Remap(he, Group::REMAP_LINE_TO_FACE);
+                        hEntity hface = group->RemapIfMade(he, Group::REMAP_LINE_TO_FACE);
                         if(sketch->entity.FindByIdNoOops(hface) != NULL) {
                             ss.face = hface.v;
                         }
@@ -299,6 +330,12 @@ void SShell::MakeFromHelicalRevolutionOf(SBezierLoopSet *sbls, Vector pt, Vector
                     } else {
                         sc.surfB = hs0; // staring cap
                     }
+                    // The copies of the sketch's curve at the two ends are
+                    // edges; those between the sections aren't.
+                    if(j == 0 || j == sections) {
+                        sc.entity = EdgeEntity(sketch, group, sb->entity,
+                                               (j == 0) ? startMapping : endMapping);
+                    }
 
                     hSCurve hcb = curve.AddAndAssignId(&sc);
 
@@ -314,6 +351,7 @@ void SShell::MakeFromHelicalRevolutionOf(SBezierLoopSet *sbls, Vector pt, Vector
                     (sc.exact).MakePwlInto(&(sc.pts));
                     sc.surfA    = hs1; // end cap
                     sc.surfB    = hs0; // staring cap
+                    sc.entity   = EdgeEntity(sketch, group, sb->entity, startMapping);
                     hSCurve hcb = curve.AddAndAssignId(&sc);
 
                     STrimBy stb;
@@ -341,6 +379,11 @@ void SShell::MakeFromHelicalRevolutionOf(SBezierLoopSet *sbls, Vector pt, Vector
                     (sc.exact).MakePwlInto(&(sc.pts), 0.0, max_dt);
                     sc.surfA = revs[j];
                     sc.surfB = revsp[j];
+                    // The arc where the previous curve meets this one
+                    sc.entity = EdgeEntity(sketch, arcGroup,
+                                           VertexPoint(sketch, arcGroup, sbls,
+                                                       sbl->l[WRAP(i - 1, sbl->l.n)], *sb),
+                                           Group::REMAP_PT_TO_ARC);
 
                     hSCurve hcc = curve.AddAndAssignId(&sc);
 
@@ -394,7 +437,7 @@ void SShell::MakeFromRevolutionOf(SBezierLoopSet *sbls, Vector pt, Vector axis, 
                     if(sb->entity != 0) {
                         hEntity he;
                         he.v = sb->entity;
-                        hEntity hface = group->Remap(he, Group::REMAP_LINE_TO_FACE);
+                        hEntity hface = group->RemapIfMade(he, Group::REMAP_LINE_TO_FACE);
                         if(sketch->entity.FindByIdNoOops(hface) != NULL) {
                             ss.face = hface.v;
                         }
@@ -451,6 +494,12 @@ void SShell::MakeFromRevolutionOf(SBezierLoopSet *sbls, Vector pt, Vector axis, 
                     (sc.exact).MakePwlInto(&(sc.pts));
                     sc.surfA = revs[j];
                     sc.surfB = revsp[j];
+                    // The circle (or arc) where the previous curve meets
+                    // this one.
+                    sc.entity = EdgeEntity(sketch, group,
+                                           VertexPoint(sketch, group, sbls,
+                                                       sbl->l[WRAP(i - 1, sbl->l.n)], *sb),
+                                           Group::REMAP_PT_TO_ARC);
 
                     hSCurve hcc = curve.AddAndAssignId(&sc);
 
