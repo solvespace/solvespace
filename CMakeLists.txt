@@ -78,6 +78,13 @@ option(FORCE_VENDORED_Eigen3
     "Whether we should use our bundled Eigen even in the presence of a system copy"
     OFF)
 
+# The test suite links solvespace-headless, which is currently built with the
+# command-line interface. Keep GUI-only and library-only configurations usable.
+if(ENABLE_TESTS AND NOT ENABLE_CLI)
+    message(STATUS "Tests require ENABLE_CLI; disabling the test suite for this build")
+    set(ENABLE_TESTS OFF)
+endif()
+
 if(USE_QT_GUI AND USE_GTK4_GUI)
     message(FATAL_ERROR "USE_QT_GUI and USE_GTK4_GUI are mutually exclusive")
 endif()
