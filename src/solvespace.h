@@ -378,7 +378,16 @@ class Step2dFileWriter : public VectorFileWriter {
 };
 class GCodeFileWriter : public VectorFileWriter {
 public:
-    SEdgeList sel;
+    // A chain of curves, end to end, recorded as it comes in and written to
+    // the file at the end, once for each pass.
+    struct Path {
+        std::vector<SBezier> beziers;
+        bool closed;
+    };
+    std::vector<Path> paths;
+
+    std::string Number(double mm) const;
+    void WriteCurve(const SBezier *sb);
     void StartPath( RgbaColor strokeRgb, double lineWidth,
                     bool filled, RgbaColor fillRgb, hStyle hs) override;
     void FinishPath(RgbaColor strokeRgb, double lineWidth,
@@ -390,6 +399,8 @@ public:
     void FinishAndCloseFile() override;
     bool HasCanvasSize() const override { return false; }
     bool CanOutputMesh() const override { return false; }
+    // Dimensions and comments are not part of a tool path.
+    bool OutputConstraints(IdList<Constraint,hConstraint> *) override { return true; }
 };
 
 #ifdef LIBRARY

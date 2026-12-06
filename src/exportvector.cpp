@@ -1266,64 +1266,120 @@ void HpglFileWriter::FinishAndCloseFile() {
 //-----------------------------------------------------------------------------
 // Routines for G Code output. Slightly complicated by our ability to generate
 // multiple passes, and to specify the feeds and depth; those parameters get
-// set in the configuration screen.
+// set in the configuration screen. The paths are recorded as they come in and
+// written at the end, once for each pass. Lines are written as G01 moves and
+// circular arcs as G02 or G03 moves; other curves are broken into G01 moves.
 //-----------------------------------------------------------------------------
+static bool GCodeInInches() {
+    return SS.viewUnits == Unit::INCHES || SS.viewUnits == Unit::FEET_INCHES;
+}
+
+// A length in the file's units (G20 inches or G21 mm), with a fixed number of
+// digits, since the end point and center of an arc must agree closely.
+std::string GCodeFileWriter::Number(double mm) const {
+    int digits = 4;
+    double v = mm;
+    if(GCodeInInches()) {
+        v = mm / 25.4;
+        digits = 5;
+    }
+    double scale = pow(10.0, digits);
+    v = round(v * scale) / scale;
+    if(v == 0.0) v = 0.0; // and not -0.0
+    return ssprintf("%.*f", digits, v);
+}
+
 void GCodeFileWriter::StartFile() {
-    sel = {};
+    paths.clear();
 }
 void GCodeFileWriter::StartPath(RgbaColor strokeRgb, double lineWidth,
                                 bool filled, RgbaColor fillRgb, hStyle hs)
 {
+    paths.push_back(Path());
 }
 void GCodeFileWriter::Background(RgbaColor color) {
 }
 void GCodeFileWriter::FinishPath(RgbaColor strokeRgb, double lineWidth,
                                bool filled, RgbaColor fillRgb, hStyle hs, bool closed)
 {
+    if(!paths.empty()) paths.back().closed = closed;
 }
 void GCodeFileWriter::Triangle(STriangle *tr) {
 }
 
 void GCodeFileWriter::Bezier(SBezier *sb) {
+    if(paths.empty()) paths.push_back(Path());
+    paths.back().beziers.push_back(*sb);
+}
+
+// Write the cutting moves for one curve, with the tool already at its start.
+void GCodeFileWriter::WriteCurve(const SBezier *sb) {
+    std::string feed = Number(SS.gCode.feed);
+    Vector c;
+    double r;
     if(sb->deg == 1) {
-        sel.AddEdge(sb->ctrl[0], sb->ctrl[1]);
+        fprintf(f, "G01 X%s Y%s F%s\r\n",
+                Number(sb->ctrl[1].x).c_str(), Number(sb->ctrl[1].y).c_str(),
+                feed.c_str());
+    } else if(sb->IsCircle(Vector::From(0, 0, 1), &c, &r)) {
+        Vector p0 = sb->ctrl[0],
+               p1 = sb->ctrl[1],
+               p2 = sb->ctrl[2];
+        // Counterclockwise seen from +z is G03, clockwise is G02; I and J
+        // are the center relative to the start point.
+        double turn = ((p1.Minus(p0)).Cross(p2.Minus(p1))).z;
+        fprintf(f, "%s X%s Y%s I%s J%s F%s\r\n",
+                (turn > 0) ? "G03" : "G02",
+                Number(p2.x).c_str(), Number(p2.y).c_str(),
+                Number(c.x - p0.x).c_str(), Number(c.y - p0.y).c_str(),
+                feed.c_str());
     } else {
-        BezierAsPwl(sb);
+        List<Vector> lv = {};
+        sb->MakePwlInto(&lv, SS.ExportChordTolMm());
+        for(int i = 1; i < lv.n; i++) {
+            fprintf(f, "G01 X%s Y%s F%s\r\n",
+                    Number(lv[i].x).c_str(), Number(lv[i].y).c_str(),
+                    feed.c_str());
+        }
+        lv.Clear();
     }
 }
 
 void GCodeFileWriter::FinishAndCloseFile() {
-    SPolygon sp = {};
-    sel.AssemblePolygon(&sp, NULL);
+    fprintf(f, "%s\r\n", GCodeInInches() ? "G20" : "G21");
 
-    int i;
-    for(i = 0; i < SS.gCode.passes; i++) {
+    std::string safe = Number(SS.gCode.safeHeight);
+    for(int i = 0; i < SS.gCode.passes; i++) {
         double depth = (SS.gCode.depth / SS.gCode.passes)*(i+1);
 
-        SContour *sc;
-        for(sc = sp.l.First(); sc; sc = sp.l.NextAfter(sc)) {
-            if(sc->l.n < 2) continue;
-
-            SPoint *pt = sc->l.First();
-            fprintf(f, "G00 X%s Y%s\r\n",
-                    SS.MmToString(pt->p.x).c_str(), SS.MmToString(pt->p.y).c_str());
-            fprintf(f, "G01 Z%s F%s\r\n",
-                    SS.MmToString(depth).c_str(), SS.MmToString(SS.gCode.plungeFeed).c_str());
-
-            pt = sc->l.NextAfter(pt);
-            for(; pt; pt = sc->l.NextAfter(pt)) {
-                fprintf(f, "G01 X%s Y%s F%s\r\n",
-                        SS.MmToString(pt->p.x).c_str(), SS.MmToString(pt->p.y).c_str(),
-                        SS.MmToString(SS.gCode.feed).c_str());
+        for(const Path &path : paths) {
+            bool down = false;
+            Vector at = {};
+            for(const SBezier &sb : path.beziers) {
+                Vector start = sb.Start();
+                if(!down || !start.Equals(at)) {
+                    // Not continuing from the last curve; so move up to the
+                    // clearance plane if needed, over the start, and down.
+                    if(down) {
+                        fprintf(f, "G00 Z%s\r\n", safe.c_str());
+                    }
+                    fprintf(f, "G00 X%s Y%s\r\n",
+                            Number(start.x).c_str(), Number(start.y).c_str());
+                    fprintf(f, "G01 Z%s F%s\r\n",
+                            Number(depth).c_str(), Number(SS.gCode.plungeFeed).c_str());
+                    down = true;
+                }
+                WriteCurve(&sb);
+                at = sb.Finish();
             }
-            // Move up to a clearance plane above the work.
-            fprintf(f, "G00 Z%s\r\n",
-                    SS.MmToString(SS.gCode.safeHeight).c_str());
+            if(down) {
+                // Move up to a clearance plane above the work.
+                fprintf(f, "G00 Z%s\r\n", safe.c_str());
+            }
         }
     }
 
-    sp.Clear();
-    sel.Clear();
+    paths.clear();
     fclose(f);
 }
 
