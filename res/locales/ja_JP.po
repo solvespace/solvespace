@@ -101,197 +101,197 @@ msgstr "書式が誤っています。間隔は分単位で整数を指定して
 #: constraint.cpp:12
 msgctxt "constr-name"
 msgid "pts-coincident"
-msgstr ""
+msgstr "点の一致"
 
 #: constraint.cpp:13
 msgctxt "constr-name"
 msgid "pt-pt-distance"
-msgstr ""
+msgstr "点と点の距離"
 
 #: constraint.cpp:14
 msgctxt "constr-name"
 msgid "pt-line-distance"
-msgstr ""
+msgstr "点と直線の距離"
 
 #: constraint.cpp:15
 msgctxt "constr-name"
 msgid "pt-plane-distance"
-msgstr ""
+msgstr "点と平面の距離"
 
 #: constraint.cpp:16
 msgctxt "constr-name"
 msgid "pt-face-distance"
-msgstr ""
+msgstr "点と面の距離"
 
 #: constraint.cpp:17
 msgctxt "constr-name"
 msgid "proj-pt-pt-distance"
-msgstr ""
+msgstr "投影した点と点の距離"
 
 #: constraint.cpp:18
 msgctxt "constr-name"
 msgid "pt-in-plane"
-msgstr ""
+msgstr "平面上の点"
 
 #: constraint.cpp:19
 msgctxt "constr-name"
 msgid "pt-on-line"
-msgstr ""
+msgstr "直線上の点"
 
 #: constraint.cpp:20
 msgctxt "constr-name"
 msgid "pt-on-face"
-msgstr ""
+msgstr "面上の点"
 
 #: constraint.cpp:21
 msgctxt "constr-name"
 msgid "eq-length"
-msgstr ""
+msgstr "長さが等しい"
 
 #: constraint.cpp:22
 msgctxt "constr-name"
 msgid "eq-length-and-pt-ln-dist"
-msgstr ""
+msgstr "長さと点と直線の距離が等しい"
 
 #: constraint.cpp:23
 msgctxt "constr-name"
 msgid "eq-pt-line-distances"
-msgstr ""
+msgstr "点と直線の距離が等しい"
 
 #: constraint.cpp:24
 msgctxt "constr-name"
 msgid "length-ratio"
-msgstr ""
+msgstr "長さの比"
 
 #: constraint.cpp:25
 msgctxt "constr-name"
 msgid "arc-arc-length-ratio"
-msgstr ""
+msgstr "円弧と円弧の長さの比"
 
 #: constraint.cpp:26
 msgctxt "constr-name"
 msgid "arc-line-length-ratio"
-msgstr ""
+msgstr "円弧と直線の長さの比"
 
 #: constraint.cpp:27
 msgctxt "constr-name"
 msgid "length-difference"
-msgstr ""
+msgstr "長さの差"
 
 #: constraint.cpp:28
 msgctxt "constr-name"
 msgid "arc-arc-len-difference"
-msgstr ""
+msgstr "円弧と円弧の長さの差"
 
 #: constraint.cpp:29
 msgctxt "constr-name"
 msgid "arc-line-len-difference"
-msgstr ""
+msgstr "円弧と直線の長さの差"
 
 #: constraint.cpp:30
 msgctxt "constr-name"
 msgid "symmetric"
-msgstr ""
+msgstr "対称"
 
 #: constraint.cpp:31
 msgctxt "constr-name"
 msgid "symmetric-h"
-msgstr ""
+msgstr "水平方向に対称"
 
 #: constraint.cpp:32
 msgctxt "constr-name"
 msgid "symmetric-v"
-msgstr ""
+msgstr "垂直方向に対称"
 
 #: constraint.cpp:33
 msgctxt "constr-name"
 msgid "symmetric-line"
-msgstr ""
+msgstr "直線に対して対称"
 
 #: constraint.cpp:34
 msgctxt "constr-name"
 msgid "at-midpoint"
-msgstr ""
+msgstr "中点上"
 
 #: constraint.cpp:35
 msgctxt "constr-name"
 msgid "horizontal"
-msgstr ""
+msgstr "水平"
 
 #: constraint.cpp:36
 msgctxt "constr-name"
 msgid "vertical"
-msgstr ""
+msgstr "垂直"
 
 #: constraint.cpp:37
 msgctxt "constr-name"
 msgid "diameter"
-msgstr ""
+msgstr "直径"
 
 #: constraint.cpp:38
 msgctxt "constr-name"
 msgid "pt-on-circle"
-msgstr ""
+msgstr "円周上の点"
 
 #: constraint.cpp:39
 msgctxt "constr-name"
 msgid "same-orientation"
-msgstr ""
+msgstr "同じ向き"
 
 #: constraint.cpp:40
 msgctxt "constr-name"
 msgid "angle"
-msgstr ""
+msgstr "角度"
 
 #: constraint.cpp:41
 msgctxt "constr-name"
 msgid "parallel"
-msgstr ""
+msgstr "平行"
 
 #: constraint.cpp:42
 msgctxt "constr-name"
 msgid "arc-line-tangent"
-msgstr ""
+msgstr "円弧と直線の接線"
 
 #: constraint.cpp:43
 msgctxt "constr-name"
 msgid "cubic-line-tangent"
-msgstr ""
+msgstr "三次曲線と直線の接線"
 
 #: constraint.cpp:44
 msgctxt "constr-name"
 msgid "curve-curve-tangent"
-msgstr ""
+msgstr "曲線と曲線の接線"
 
 #: constraint.cpp:45
 msgctxt "constr-name"
 msgid "perpendicular"
-msgstr ""
+msgstr "直交"
 
 #: constraint.cpp:46
 msgctxt "constr-name"
 msgid "eq-radius"
-msgstr ""
+msgstr "半径が等しい"
 
 #: constraint.cpp:47
 msgctxt "constr-name"
 msgid "eq-angle"
-msgstr ""
+msgstr "角度が等しい"
 
 #: constraint.cpp:48
 msgctxt "constr-name"
 msgid "eq-line-len-arc-len"
-msgstr ""
+msgstr "直線の長さと円弧の長さが等しい"
 
 #: constraint.cpp:49
 msgctxt "constr-name"
 msgid "lock-where-dragged"
-msgstr ""
+msgstr "ドラッグした位置に固定"
 
 #: constraint.cpp:50
 msgctxt "constr-name"
 msgid "comment"
-msgstr ""
+msgstr "コメント"
 
 #: constraint.cpp:151
 msgid ""
@@ -682,12 +682,12 @@ msgstr ""
 #: file.cpp:44 group.cpp:91
 msgctxt "group-name"
 msgid "sketch-in-plane"
-msgstr ""
+msgstr "平面内にスケッチ"
 
 #: file.cpp:62
 msgctxt "group-name"
 msgid "#references"
-msgstr ""
+msgstr "#参照"
 
 #: file.cpp:555
 msgid "The file is empty. It may be corrupt."
@@ -1331,7 +1331,7 @@ msgstr ""
 #: group.cpp:86
 msgctxt "group-name"
 msgid "sketch-in-3d"
-msgstr ""
+msgstr "3D空間にスケッチ"
 
 #: group.cpp:154
 msgid ""
@@ -1361,7 +1361,7 @@ msgstr ""
 #: group.cpp:179
 msgctxt "group-name"
 msgid "extrude"
-msgstr ""
+msgstr "押し出し"
 
 #: group.cpp:184
 msgid "Lathe operation can only be applied to planar sketches."
@@ -1384,7 +1384,7 @@ msgstr ""
 #: group.cpp:205
 msgctxt "group-name"
 msgid "lathe"
-msgstr ""
+msgstr "回転体"
 
 #: group.cpp:210
 msgid "Revolve operation can only be applied to planar sketches."
@@ -1407,7 +1407,7 @@ msgstr ""
 #: group.cpp:233
 msgctxt "group-name"
 msgid "revolve"
-msgstr ""
+msgstr "回転"
 
 #: group.cpp:238
 msgid "Helix operation can only be applied to planar sketches."
@@ -1430,7 +1430,7 @@ msgstr ""
 #: group.cpp:261
 msgctxt "group-name"
 msgid "helix"
-msgstr ""
+msgstr "らせん"
 
 #: group.cpp:274
 msgid ""
@@ -1450,12 +1450,12 @@ msgstr ""
 #: group.cpp:287
 msgctxt "group-name"
 msgid "rotate"
-msgstr ""
+msgstr "回転"
 
 #: group.cpp:298
 msgctxt "group-name"
 msgid "translate"
-msgstr ""
+msgstr "平行移動"
 
 #: group.cpp:422
 msgid "(unnamed)"
@@ -2082,7 +2082,7 @@ msgid ""
 "law. For details, visit http://gnu.org/licenses/\n"
 "\n"
 "© 2008-%d Jonathan Westhues and other authors.\n"
-msgstr ""
+msgstr "これは SolveSpace バージョン %s です。\\n\\n詳細については http://solvespace.com/ をご覧ください。\\n\\nSolveSpace はフリーソフトウェアです。GNU General Public License (GPL) バージョン 3 以降の条件のもとで、自由に改変したり再配布したりすることができます。\\n\\n法律で認められる範囲において、一切の保証はありません。詳細は http://gnu.org/licenses/ をご覧ください。\\n\\n© 2008-%d Jonathan Westhues およびその他の作者。\\n"
 
 #: style.cpp:185
 msgid ""
