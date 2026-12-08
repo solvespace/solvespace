@@ -138,7 +138,7 @@ void TextWindow::ShowListOfGroups() {
                "%Ft%s%Fb%D%f%Ll%s%E "
                "%Fb%s%D%f%Ll%s%E  "
                "%Fp%D%f%s%Ll%s%E "
-               "%Fp%Ll%D%f%s%E%s",
+               "%Fp%Ll%D%f%h%s%E%s",
                // Alternate between light and dark backgrounds, for readability
                backgroundParity ? 'd' : 'a',
                // Link that activates the group
@@ -156,7 +156,8 @@ void TextWindow::ShowListOfGroups() {
                ok ? "" : "ERR",
                // Link to a screen that gives more details on the group
                g->suppress ? 'g' : 'l',
-               g->h.v, (&TextWindow::ScreenSelectGroup), s.c_str(),
+               g->h.v, (&TextWindow::ScreenSelectGroup),
+               (&TextWindow::ScreenHoverGroup), s.c_str(),
                suffix.c_str());
 
         if(active) afterActive = true;
@@ -185,6 +186,9 @@ void TextWindow::ScreenHoverGroupWorkplane(int link, uint32_t v) {
     hGroup hg = { v };
     SS.GW.hover.entity = hg.entity(0);
     SS.GW.hover.emphasized = true;
+}
+void TextWindow::ScreenHoverGroup(int link, uint32_t v) {
+    SS.GW.hoverGroup.v = v;
 }
 void TextWindow::ScreenHoverEntity(int link, uint32_t v) {
     SS.GW.hover.Clear();

@@ -795,6 +795,14 @@ void GraphicsWindow::Draw(Canvas *canvas) {
 
     // Then redraw whatever the mouse is hovering over, highlighted.
     hover.Draw(/*isHovered=*/true, canvas);
+    // And the entities of a group whose name is hovered in the text window,
+    // shown or not, so it can be found in the sketch; but not the points.
+    if(hoverGroup.v) {
+        for(Entity &e : SK.entity) {
+            if(e.group != hoverGroup || e.IsPoint()) continue;
+            e.Draw(Entity::DrawAs::HOVERED, canvas);
+        }
+    }
     SK.GetGroup(activeGroup)->DrawMesh(Group::DrawMeshAs::HOVERED, canvas);
 
     // And finally draw the selection, same mechanism.

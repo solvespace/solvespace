@@ -1180,6 +1180,8 @@ void TextWindow::MouseEvent(bool leftClick, bool leftDown, double x, double y) {
 
     GraphicsWindow::Selection ps = SS.GW.hover;
     SS.GW.hover.Clear();
+    hGroup prevHoverGroup = SS.GW.hoverGroup;
+    SS.GW.hoverGroup.v = 0;
 
     int prevHoveredRow = hoveredRow,
         prevHoveredCol = hoveredCol;
@@ -1242,6 +1244,7 @@ void TextWindow::MouseEvent(bool leftClick, bool leftDown, double x, double y) {
     }
 
     if((!ps.Equals(&(SS.GW.hover))) ||
+        prevHoverGroup != SS.GW.hoverGroup ||
         prevHoveredRow != hoveredRow ||
         prevHoveredCol != hoveredCol)
     {
@@ -1258,6 +1261,10 @@ void TextWindow::MouseLeave() {
     hoveredButton = NULL;
     hoveredRow = 0;
     hoveredCol = 0;
+    if(SS.GW.hoverGroup.v) {
+        SS.GW.hoverGroup.v = 0;
+        SS.GW.Invalidate();
+    }
     window->Invalidate();
 }
 
