@@ -466,6 +466,7 @@ public:
     static void ScreenHoverGroupWorkplane(int link, uint32_t v);
     static void ScreenHoverRequest(int link, uint32_t v);
     static void ScreenHoverEntity(int link, uint32_t v);
+    static void ScreenHoverGroup(int link, uint32_t v);
     static void ScreenHoverConstraint(int link, uint32_t v);
     static void ScreenSelectRequest(int link, uint32_t v);
     static void ScreenSelectEntity(int link, uint32_t v);
@@ -802,6 +803,9 @@ public:
 
     List<Hover> hoverList;
     Selection hover;
+    // A group whose name is hovered in the text window; its entities are
+    // drawn highlighted, even if the group is hidden.
+    hGroup hoverGroup;
     bool hoverWasSelectedOnMousedown;
     List<Selection> selection;
     const unsigned MAX_SELECTABLE_FACES = 3u;
