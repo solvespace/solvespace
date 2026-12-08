@@ -317,6 +317,7 @@ void SolveSpaceUI::Exit() {
     settings->FreezeFloat("ExportCanvas_Dy",     exportCanvas.dy);
      // Extra parameters when exporting G code
     settings->FreezeFloat("GCode_Depth", gCode.depth);
+    settings->FreezeFloat("GCode_SafeHeight", gCode.safeHeight);
     settings->FreezeInt("GCode_Passes", gCode.passes);
     settings->FreezeFloat("GCode_Feed", gCode.feed);
     settings->FreezeFloat("GCode_PlungeFeed", gCode.plungeFeed);

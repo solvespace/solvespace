@@ -1795,7 +1795,10 @@ void GCodeFileWriter::FinishAndCloseFile() {
         toolPaths.push_back(moves);
     }
 
+    // Start at the clearance plane, wherever the tool was left.
     std::string safe = Number(SS.gCode.safeHeight);
+    fprintf(f, "G00 Z%s\r\n", safe.c_str());
+
     for(int i = 0; i < SS.gCode.passes; i++) {
         double depth = (SS.gCode.depth / SS.gCode.passes)*(i+1);
 
