@@ -1776,12 +1776,15 @@ void GCodeFileWriter::WriteMove(const Move &m) {
 }
 
 void GCodeFileWriter::FinishAndCloseFile() {
+    // The arcs are in the XY plane.
+    fprintf(f, "G17\r\n");
     fprintf(f, "%s\r\n", GCodeInInches() ? "G20" : "G21");
 
     // Break the paths into moves, and apply the cutter radius offset to the
     // closed ones. Open paths are cut along their centerline.
     double offset = SS.exportOffset / SS.exportScale;
     bool offsetOk = true;
+    bool openNotOffset = false;
     std::vector<std::vector<Move>> toolPaths;
     for(const Path &path : paths) {
         std::vector<Move> moves;
@@ -1791,6 +1794,8 @@ void GCodeFileWriter::FinishAndCloseFile() {
             std::vector<Move> offsetMoves;
             if(!OffsetLoop(moves, offset, &offsetMoves)) offsetOk = false;
             moves = offsetMoves;
+        } else if(!path.closed && fabs(offset) > LENGTH_EPS) {
+            openNotOffset = true;
         }
         toolPaths.push_back(moves);
     }
@@ -1831,10 +1836,21 @@ void GCodeFileWriter::FinishAndCloseFile() {
     paths.clear();
     fclose(f);
 
+    std::string warning;
     if(!offsetOk) {
-        Message(_("The cutter radius offset is too large for some features of "
-                  "the exported paths; the G code may cut into the part there, "
-                  "or leave out a closed path that is smaller than the cutter."));
+        warning += _("The cutter radius offset is too large for some features of "
+                     "the exported paths; the G code may cut into the part there, "
+                     "or leave out a closed path that is smaller than the cutter.");
+    }
+    if(openNotOffset) {
+        if(!warning.empty()) warning += "\n\n";
+        warning += _("Some of the exported paths are not closed, so the cutter "
+                     "radius offset was not applied to them; they are cut along "
+                     "their centerline. A closed contour whose edges have "
+                     "different styles is exported as open paths.");
+    }
+    if(!warning.empty()) {
+        Message("%s", warning.c_str());
     }
 }
 
