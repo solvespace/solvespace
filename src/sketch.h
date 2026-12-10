@@ -144,6 +144,14 @@ struct EntityId {
 template<>
 struct IsHandleOracle<EntityId> : std::true_type {};
 
+// A vertex of a sketch's closed loops, where one curve finishes and the next
+// starts, at two coincident points. An extrusion (lathe, revolve) makes its
+// line (circle, arc) for the kept one only.
+struct LoopVertex {
+    hEntity     kept;
+    hEntity     other;
+};
+
 struct EntityKey {
     hEntity     input;
     int         copyNumber;
@@ -344,6 +352,10 @@ public:
         REMAP_LATHE_ARC_CENTER = 1010,
     };
     hEntity Remap(hEntity in, int copyNumber);
+    bool LoopsKeepFinish(Sketch *sketch, const SBezierLoopSet *sbls) const;
+    void LoopVertices(Sketch *sketch, std::vector<LoopVertex> *verts) const;
+    void TagLoopVertexOthers(Sketch *sketch) const;
+    void OrientRevolveArcs(Sketch *sketch);
     void MakeExtrusionLines(Sketch *sketch, EntityList *el, hEntity in);
     void MakeLatheCircles(Sketch *sketch, EntityList *el, ParamList *param, hEntity in,
                           Vector pt, Vector axis);

@@ -92,6 +92,10 @@ public:
     Vector          ctrl[4];
     double          weight[4];
     uint32_t        entity;
+    // The point entities at the curve's start and finish, when it was made
+    // from a sketch entity whose ends are points (0 otherwise, as at the
+    // joins between the pieces of an arc). Reverse() swaps them.
+    uint32_t        startPt, finishPt;
 
     Vector PointAt(double t) const;
     Vector TangentAt(double t) const;
