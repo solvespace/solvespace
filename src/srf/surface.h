@@ -376,6 +376,9 @@ public:
     bool CoincidentWithPlane(Vector n, double d) const;
     bool CoincidentWith(SSurface *ss, bool sameNormal) const;
     bool ContainsPlaneCurve(SCurve *sc) const;
+    bool PointOnPatch(Vector p);
+    double EndOfCurveOnPatch(const SBezier *sb, double ton, double toff);
+    bool PartOfCurveOn(const SBezier *sb, SBezier *part);
     bool IsExtrusion(SBezier *of, Vector *along) const;
     bool IsCylinder(Vector *axis, Vector *center, double *r,
                         Vector *start, Vector *finish) const;
