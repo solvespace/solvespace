@@ -333,11 +333,13 @@ void TextWindow::ShowConfiguration() {
     Printf(false, "%Ft exported g code parameters");
     Printf(false, "%Ba%Ft   depth:     %Fd%s %Fl%Ld%f[change]%E",
         SS.MmToString(SS.gCode.depth).c_str(), &ScreenChangeGCodeParameter);
-    Printf(false, "%Bd%Ft   passes:    %Fd%d %Fl%Ls%f[change]%E",
+    Printf(false, "%Bd%Ft   safe hgt:  %Fd%s %Fl%Lh%f[change]%E",
+        SS.MmToString(SS.gCode.safeHeight).c_str(), &ScreenChangeGCodeParameter);
+    Printf(false, "%Ba%Ft   passes:    %Fd%d %Fl%Ls%f[change]%E",
         SS.gCode.passes, &ScreenChangeGCodeParameter);
-    Printf(false, "%Ba%Ft   feed:      %Fd%s %Fl%LF%f[change]%E",
+    Printf(false, "%Bd%Ft   feed:      %Fd%s %Fl%LF%f[change]%E",
         SS.MmToString(SS.gCode.feed).c_str(), &ScreenChangeGCodeParameter);
-    Printf(false, "%Bd%Ft   plunge fd: %Fd%s %Fl%LP%f[change]%E",
+    Printf(false, "%Ba%Ft   plunge fd: %Fd%s %Fl%LP%f[change]%E",
         SS.MmToString(SS.gCode.plungeFeed).c_str(), &ScreenChangeGCodeParameter);
 
     Printf(false, "");
