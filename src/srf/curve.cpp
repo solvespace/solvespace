@@ -71,6 +71,7 @@ Vector SBezier::Finish() const {
 }
 
 void SBezier::Reverse() {
+    ssassert(deg >= 0 && deg <= 3, "Unexpected degree of Bezier curve");
     int i;
     for(i = 0; i < (deg+1)/2; i++) {
         swap(ctrl[i], ctrl[deg-i]);
