@@ -661,6 +661,22 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
                     foundExact = true;
                 }
             }
+            // A trim curve of the plane may lie on the curved surface too, as
+            // where a flat face of a revolved tool meets a cone or cylinder.
+            // That curve may run past the edge of this patch of the curved
+            // surface, as across the seam of a lathe; then only the part of
+            // it on this patch is the intersection.
+            SShell *shplane = (splane == this) ? agnstA : agnstB;
+            for(SCurve &sc : shplane->curve) {
+                if(sc.source == SCurve::Source::INTERSECTION) continue;
+                if(!sc.isExact) continue;
+                if((sc.surfA != splane->h) && (sc.surfB != splane->h)) continue;
+                SBezier bezier;
+                if(sext->PartOfCurveOn(&sc.exact, &bezier)) {
+                    AddExactIntersectionCurve(&bezier, b, agnstA, agnstB, into);
+                    foundExact = true;
+                }
+            }
             // if we found at lest one of these we don't want to do the numerical
             // intersection as well. Sometimes it will also find the same curve but
             // with different PWLs and the polygon will fail to assemble.
@@ -845,6 +861,79 @@ bool SSurface::ContainsPlaneCurve(SCurve *sc) const {
         if(fabs(n.Dot(sc->exact.ctrl[i]) - d) > LENGTH_EPS) return false;
     }
     return true;
+}
+
+//-----------------------------------------------------------------------------
+// Is the point p on this patch, within its range of u and v?
+//-----------------------------------------------------------------------------
+bool SSurface::PointOnPatch(Vector p) {
+    Point2d puv;
+    ClosestPointTo(p, &puv, /*mustConverge=*/false);
+    if(puv.x < -LENGTH_EPS || puv.x > 1 + LENGTH_EPS ||
+       puv.y < -LENGTH_EPS || puv.y > 1 + LENGTH_EPS)
+    {
+        return false;
+    }
+    return PointAt(puv).Equals(p, LENGTH_EPS);
+}
+
+//-----------------------------------------------------------------------------
+// Find where the part of the curve sb on this patch ends, between the
+// parameter ton, where the curve is on the patch, and toff, where it is not.
+//-----------------------------------------------------------------------------
+double SSurface::EndOfCurveOnPatch(const SBezier *sb, double ton, double toff) {
+    for(int i = 0; i < 40; i++) {
+        double tm = (ton + toff) / 2;
+        if(PointOnPatch(sb->PointAt(tm))) {
+            ton = tm;
+        } else {
+            toff = tm;
+        }
+    }
+    return ton;
+}
+
+//-----------------------------------------------------------------------------
+// Does the curve sb, or one piece of it, lie on this patch? If so, return
+// that piece in part.
+//-----------------------------------------------------------------------------
+bool SSurface::PartOfCurveOn(const SBezier *sb, SBezier *part) {
+    const int n = 32;
+    bool on[n + 1];
+    int first = -1, last = -1;
+    for(int i = 0; i <= n; i++) {
+        on[i] = PointOnPatch(sb->PointAt((double)i / n));
+        if(on[i]) {
+            if(first < 0) first = i;
+            last = i;
+        }
+    }
+    // It must be on the patch at two or more of the sample points, and in
+    // one piece.
+    if(first < 0 || first == last) return false;
+    for(int i = first; i <= last; i++) {
+        if(!on[i]) return false;
+    }
+
+    double t0 = 0, t1 = 1;
+    if(first > 0) {
+        t0 = EndOfCurveOnPatch(sb, (double)first / n, (double)(first - 1) / n);
+    }
+    if(last < n) {
+        t1 = EndOfCurveOnPatch(sb, (double)last / n, (double)(last + 1) / n);
+    }
+
+    SBezier bef, aft;
+    *part = *sb;
+    if(t1 < 1) {
+        part->SplitAt(t1, &bef, &aft);
+        *part = bef;
+    }
+    if(t0 > 0) {
+        part->SplitAt(t0 / t1, &bef, &aft);
+        *part = aft;
+    }
+    return !(part->Start()).Equals(part->Finish());
 }
 
 //-----------------------------------------------------------------------------
