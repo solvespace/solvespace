@@ -272,9 +272,12 @@ static bool RayIsInside(Vector a, Vector c, Vector b, Vector d) {
     // perpendicular to (x,y) is (x,-y) so dot that with the two points. If they
     // have opposite signs their product will be negative. If bd and bc are on
     // opposite sides of ba the ray does not intersect. Likewise for bd,ba and bc.
-    if ( (bd.x*(ba.y) + (bd.y * (-ba.x))) * ( bc.x*(ba.y) + (bc.y * (-ba.x))) < LENGTH_EPS)
+    // Only the sign counts: each product is in units of length^4, so a thin
+    // triangle, like one next to the point where a circle touches a line, can
+    // have products far smaller than LENGTH_EPS with the ray well inside it.
+    if ( (bd.x*(ba.y) + (bd.y * (-ba.x))) * ( bc.x*(ba.y) + (bc.y * (-ba.x))) <= 0.0)
         return false;
-    if ( (bd.x*(bc.y) + (bd.y * (-bc.x))) * ( ba.x*(bc.y) + (ba.y * (-bc.x))) < LENGTH_EPS)
+    if ( (bd.x*(bc.y) + (bd.y * (-bc.x))) * ( ba.x*(bc.y) + (ba.y * (-bc.x))) <= 0.0)
         return false;
 
     return true;
@@ -363,6 +366,14 @@ void SContour::ClipEarInto(SMesh *m, int bp, double scaledEps) {
 
     l.ClearTags();
     l[bp].tag = 1;
+    // Where pieces of a face touch at a point, the contour goes through that
+    // point more than once; and clipping away the last of one piece leaves
+    // the point twice in a row. Neither of those could then be an ear, since
+    // the edge between them has zero length, so keep just one.
+    if(l.n > 4 && (l[ap].p).Equals(l[cp].p)) {
+        l[WRAP(cp+1, l.n)].ear = EarType::UNKNOWN;
+        l[cp].tag = 1;
+    }
     l.RemoveTagged();
 }
 
