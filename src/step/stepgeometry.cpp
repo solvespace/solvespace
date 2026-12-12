@@ -1389,30 +1389,51 @@ private:
         }
     }
 
+    bool HasCircularBandBounds(const Face &face) {
+        if(face.loops.size() != 2) return false;
+        for(const auto &loop : face.loops) for(const auto &use : loop.edges) {
+            if(!document.IsA(edges.at(use.edge).geometry, "CIRCLE")) return false;
+        }
+        return true;
+    }
+
     bool AxialBand(Face *face, const Placement &placement,
                    const std::function<double(double)> &radiusAt,
                    double *bottom, double *top) {
-        if(face->loops.size() != 2) return false;
+        if(!HasCircularBandBounds(*face)) return false;
         double height[2];
         int direction[2];
+        struct Arc { double radius, centerError, tilt; int direction; };
+        std::vector<Arc> arcs[2];
         for(int i = 0; i < 2; ++i) {
             const auto &loop = face->loops[i];
-            if(loop.edges.size() != 1) return false;
-            const auto &use = loop.edges[0];
-            const auto &edge = edges.at(use.edge);
-            if(edge.start != edge.finish || !document.IsA(edge.geometry, "CIRCLE")) return false;
-            Placement circle = ReadPlacement(edge.geometry);
-            Vector delta = circle.origin.Minus(placement.origin);
-            height[i] = delta.Dot(placement.z);
+            // One circular rim can be authored as several EDGE_CURVEs. Verify
+            // their shared circle before treating the loop as noncontractible.
+            for(const auto &use : loop.edges) {
+                const auto &edge = edges.at(use.edge);
+                Placement circle = ReadPlacement(edge.geometry);
+                Vector delta = circle.origin.Minus(placement.origin);
+                if(arcs[i].empty()) height[i] = delta.Dot(placement.z);
+                double centerError = delta.Minus(placement.z.ScaledBy(height[i])).Magnitude();
+                double tilt = circle.z.Cross(placement.z).Magnitude();
+                double circleRadius = Number(Get(edge.geometry, "radius"), edge.geometry) * scale;
+                if(centerError > LENGTH_EPS || circleRadius * tilt > LENGTH_EPS) return false;
+                int sense = (circle.z.Dot(placement.z) > 0 ? 1 : -1) *
+                            (Boolean(edge.id, "same_sense") ? 1 : -1) * (use.forwards ? 1 : -1);
+                arcs[i].push_back({circleRadius, centerError, tilt, sense});
+            }
+        }
+        for(int i = 0; i < 2; ++i) {
             double radius = radiusAt(height[i]);
-            double circleRadius = Number(Get(edge.geometry, "radius"), edge.geometry) * scale;
-            Require(std::isfinite(radius) && radius > LENGTH_EPS &&
-                    delta.Minus(placement.z.ScaledBy(height[i])).Magnitude() +
-                     std::abs(circleRadius - radius) + radius * circle.z.Cross(placement.z).Magnitude() <= LENGTH_EPS,
-                     Code::InvalidGeometry, face->geometry,
-                     "Circular axial-band boundary is not on its declared surface.");
-            direction[i] = (circle.z.Dot(placement.z) > 0 ? 1 : -1) *
-                           (Boolean(edge.id, "same_sense") ? 1 : -1) * (use.forwards ? 1 : -1);
+            direction[i] = arcs[i].front().direction;
+            for(const auto &arc : arcs[i]) {
+                Require(std::isfinite(radius) && radius > LENGTH_EPS &&
+                        arc.centerError + std::abs(arc.radius - radius) + radius * arc.tilt <= LENGTH_EPS,
+                        Code::InvalidGeometry, face->geometry,
+                        "Circular axial-band boundary is not on its declared surface.");
+                Require(arc.direction == direction[i], Code::InvalidGeometry, face->loops[i].id,
+                        "Circular axial-band arcs must wind in one direction.");
+            }
         }
         int lower = height[0] < height[1] ? 0 : 1;
         Require(height[1 - lower] - height[lower] > LENGTH_EPS, Code::InvalidGeometry,
@@ -1519,6 +1540,24 @@ private:
         FinishSurface(face, Revolve(placement, first, {profile}));
     }
 
+    static bool AvoidsSphereChartCut(const SBezier &curve, const Placement &chart, int depth = 0) {
+        // The cut is the half-plane y == 0, x <= 0 in chart coordinates.
+        // Positive weights let control hulls prove separation, including
+        // between samples. Subdivision here changes no source curve.
+        double xmin = VERY_POSITIVE, ymin = VERY_POSITIVE, ymax = VERY_NEGATIVE;
+        for(int i = 0; i <= curve.deg; ++i) {
+            Vector p = curve.ctrl[i].Minus(chart.origin);
+            xmin = std::min(xmin, p.Dot(chart.x));
+            double y = p.Dot(chart.y);
+            ymin = std::min(ymin, y); ymax = std::max(ymax, y);
+        }
+        if(xmin > LENGTH_EPS || ymin > LENGTH_EPS || ymax < -LENGTH_EPS) return true;
+        if(depth == 8) return false;
+        SBezier a, b;
+        curve.SplitAt(0.5, &a, &b);
+        return AvoidsSphereChartCut(a, chart, depth + 1) && AvoidsSphereChartCut(b, chart, depth + 1);
+    }
+
     void ReadSphere(Face *face) {
         int geometry = face->geometry;
         Placement placement = ReadPlacement(geometry);
@@ -1532,30 +1571,22 @@ private:
         };
         // A sphere has no preferred polar axis. Coaxial circular bounds define
         // a regular band even when their axis differs from the source placement.
-        bool circles = face->loops.size() == 2;
-        if(circles) for(const auto &loop : face->loops) {
-            if(loop.edges.size() != 1) { circles = false; break; }
-            const auto &edge = edges.at(loop.edges[0].edge);
-            if(edge.start != edge.finish || !document.IsA(edge.geometry, "CIRCLE")) { circles = false; break; }
-        }
-        if(circles) {
+        double bottom, top, first = 0;
+        if(HasCircularBandBounds(*face)) {
+            Placement band = placement;
             Vector axis = ReadPlacement(edges.at(face->loops[0].edges[0].edge).geometry).z;
             if(axis.Dot(placement.z) < 0) axis = axis.Negated();
             Vector ref = std::abs(axis.Dot(placement.x)) < 0.9 ? placement.x : placement.y;
-            placement.z = axis;
-            placement.x = ref.Minus(axis.ScaledBy(ref.Dot(axis))).WithMagnitude(1);
-            placement.y = axis.Cross(placement.x);
-            for(const auto &loop : face->loops) {
-                Placement circle = ReadPlacement(edges.at(loop.edges[0].edge).geometry);
-                Vector delta = circle.origin.Minus(placement.origin);
-                if(circle.z.Cross(axis).Magnitude() > 1e-12 ||
-                   delta.Minus(axis.ScaledBy(delta.Dot(axis))).Magnitude() > LENGTH_EPS) circles = false;
-            }
+            band.z = axis;
+            band.x = ref.Minus(axis.ScaledBy(ref.Dot(axis))).WithMagnitude(1);
+            band.y = axis.Cross(band.x);
+            if(AxialBand(face, band, radiusAt, &bottom, &top)) placement = band;
         }
-        double bottom, top, first = 0;
-        if(!circles || !AxialBand(face, placement, radiusAt, &bottom, &top)) {
-            // Choose only a coordinate chart. Source winding still determines
-            // material; loops crossing its cut or enclosing a pole are rejected.
+        if(face->band < 0) {
+            // A wide trim may not fit the first polar axis, even with the
+            // longitude cut on the side opposite its boundary centroid. Try
+            // both orthogonal polar axes before concluding it needs a more
+            // general chart. The source winding still determines material.
             Vector middle = {};
             for(const auto &loop : face->loops) for(const auto &use : loop.edges) {
                 for(const auto &piece : edges.at(use.edge).pieces) {
@@ -1567,15 +1598,29 @@ private:
                     "Spherical boundary does not define a finite chart direction.");
             Vector x = middle.WithMagnitude(1);
             Vector ref = std::abs(x.Dot(placement.z)) < 0.9 ? placement.z : placement.x;
-            placement.z = x.Cross(ref).WithMagnitude(1);
-            placement.x = x; placement.y = placement.z.Cross(x);
+            Vector pole = x.Cross(ref).WithMagnitude(1);
+            bool regular = false;
+            for(Vector z : {pole, pole.Cross(x)}) {
+                Placement chart = {placement.origin, x, z.Cross(x), z};
+                AxialBounds(*face, chart, &bottom, &top);
+                double clearance = radius - std::max(std::abs(bottom), std::abs(top));
+                if(clearance <= 8 * LENGTH_EPS) continue;
+                bool cutClear = true;
+                for(const auto &loop : face->loops) for(const auto &use : loop.edges) {
+                    for(const auto &piece : edges.at(use.edge).pieces) {
+                        if(!AvoidsSphereChartCut(piece.bezier, chart)) cutClear = false;
+                    }
+                }
+                if(!cutClear) continue;
+                double pad = std::min(std::max((top - bottom) * 0.05, 8 * LENGTH_EPS), clearance * 0.5);
+                bottom -= pad; top += pad;
+                placement = chart;
+                regular = true;
+                break;
+            }
+            Require(regular, Code::Unsupported, geometry,
+                    "Sphere trimming cannot be bounded in a regular chart away from its poles and longitude cut.");
             first = -PI;
-            AxialBounds(*face, placement, &bottom, &top);
-            double clearance = radius - std::max(std::abs(bottom), std::abs(top));
-            Require(clearance > 8 * LENGTH_EPS, Code::Unsupported, geometry,
-                    "Sphere trimming cannot be bounded in a regular chart away from its poles.");
-            double pad = std::min(std::max((top - bottom) * 0.05, 8 * LENGTH_EPS), clearance * 0.5);
-            bottom -= pad; top += pad;
         }
         double a = std::atan2(bottom, radiusAt(bottom)), b = std::atan2(top, radiusAt(top));
         Require(b > a && radiusAt(bottom) > LENGTH_EPS && radiusAt(top) > LENGTH_EPS,
