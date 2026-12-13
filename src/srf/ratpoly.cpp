@@ -532,8 +532,8 @@ void SSurface::ClosestPointTo(Vector p, double *u, double *v, bool mustConverge)
             Vector tx = bv.Cross(n).ScaledBy(1.0/bv.MagSquared());
 
             Vector dp = p.Minus(orig);
-            *u = dp.Dot(bu) / tx.MagSquared();
-            *v = dp.Dot(bv) / ty.MagSquared();
+            *u = dp.Dot(tx) / tx.MagSquared();
+            *v = dp.Dot(ty) / ty.MagSquared();
             return;
         }
     }
