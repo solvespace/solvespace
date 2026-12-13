@@ -428,8 +428,12 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
 
             double up, vp, ud, vd;
             s->ClosestPointTo(p, &up, &vp);
-            ud = (dl.Dot(tu)) / tu.MagSquared();
-            vd = (dl.Dot(tv)) / tv.MagSquared();
+            // Solve dl = ud*tu + vd*tv; tu and tv need not be perpendicular,
+            // for example on the side faces of a skewed extrusion.
+            double uu = tu.Dot(tu), uv = tu.Dot(tv), vv = tv.Dot(tv),
+                   det = uu*vv - uv*uv;
+            ud = (dl.Dot(tu)*vv - dl.Dot(tv)*uv) / det;
+            vd = (dl.Dot(tv)*uu - dl.Dot(tu)*uv) / det;
 
             // so u = up + t*ud
             //    v = vp + t*vd
