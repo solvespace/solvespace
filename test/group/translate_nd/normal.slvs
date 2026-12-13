@@ -1509,14 +1509,6 @@ Entity.point[1].v=80030002
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=80030009
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80030006
-Entity.point[1].v=80030003
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=8003000a
 Entity.type=11000
 Entity.construction=0
@@ -1582,14 +1574,6 @@ Entity.type=11000
 Entity.construction=0
 Entity.point[0].v=8003000e
 Entity.point[1].v=8003000b
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=80030012
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=8003000f
-Entity.point[1].v=8003000c
 Entity.actVisible=1
 AddEntity
 
@@ -1661,14 +1645,6 @@ Entity.point[1].v=80030014
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=8003001b
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80030018
-Entity.point[1].v=80030015
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=8003001c
 Entity.type=11000
 Entity.construction=0
@@ -1734,14 +1710,6 @@ Entity.type=11000
 Entity.construction=0
 Entity.point[0].v=80030020
 Entity.point[1].v=8003001d
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=80030024
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80030021
-Entity.point[1].v=8003001e
 Entity.actVisible=1
 AddEntity
 
@@ -1943,14 +1911,6 @@ Entity.actNormal.vx=-1.00000000000000000000
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=80050016
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80050014
-Entity.point[1].v=80050013
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=80050017
 Entity.type=11000
 Entity.construction=0
@@ -2016,14 +1976,6 @@ Entity.type=11000
 Entity.construction=0
 Entity.point[0].v=8005001b
 Entity.point[1].v=80050018
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=8005001f
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=8005001c
-Entity.point[1].v=80050019
 Entity.actVisible=1
 AddEntity
 
@@ -2095,14 +2047,6 @@ Entity.point[1].v=80050021
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=80050028
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80050025
-Entity.point[1].v=80050022
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=80050029
 Entity.type=11000
 Entity.construction=0
@@ -2168,14 +2112,6 @@ Entity.type=11000
 Entity.construction=0
 Entity.point[0].v=8005002d
 Entity.point[1].v=8005002a
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=80050031
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=8005002e
-Entity.point[1].v=8005002b
 Entity.actVisible=1
 AddEntity
 
@@ -2499,14 +2435,6 @@ Entity.actNormal.vx=-1.00000000000000000000
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=80060034
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80060032
-Entity.point[1].v=80060031
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=80060035
 Entity.type=11000
 Entity.construction=0
@@ -2572,14 +2500,6 @@ Entity.type=11000
 Entity.construction=0
 Entity.point[0].v=80060039
 Entity.point[1].v=80060036
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=8006003d
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=8006003a
-Entity.point[1].v=80060037
 Entity.actVisible=1
 AddEntity
 
@@ -2651,14 +2571,6 @@ Entity.point[1].v=8006003f
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=80060046
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80060043
-Entity.point[1].v=80060040
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=80060047
 Entity.type=11000
 Entity.construction=0
@@ -2727,14 +2639,6 @@ Entity.point[1].v=80060048
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=8006004f
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=8006004c
-Entity.point[1].v=80060049
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=80060050
 Entity.type=2010
 Entity.construction=0
@@ -2759,14 +2663,6 @@ Entity.point[0].v=80060016
 Entity.actPoint.x=5.00000000000000000000
 Entity.actPoint.y=5.00000000000000000000
 Entity.actNormal.vx=-1.00000000000000000000
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=80060053
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80060051
-Entity.point[1].v=80060050
 Entity.actVisible=1
 AddEntity
 
@@ -2835,14 +2731,6 @@ Entity.point[1].v=80060055
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=8006005c
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80060059
-Entity.point[1].v=80060056
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=8006005d
 Entity.type=11000
 Entity.construction=0
@@ -2903,14 +2791,6 @@ Entity.type=11000
 Entity.construction=0
 Entity.point[0].v=80060061
 Entity.point[1].v=8006005e
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=80060065
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80060062
-Entity.point[1].v=8006005f
 Entity.actVisible=1
 AddEntity
 
@@ -2980,14 +2860,6 @@ Entity.point[1].v=80060067
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=8006006e
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=8006006b
-Entity.point[1].v=80060068
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=8006006f
 Entity.type=2010
 Entity.construction=0
@@ -3012,14 +2884,6 @@ Entity.point[0].v=80060026
 Entity.actPoint.x=15.00000000000000000000
 Entity.actPoint.y=5.00000000000000000000
 Entity.actNormal.vx=-1.00000000000000000000
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=80060072
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80060070
-Entity.point[1].v=8006006f
 Entity.actVisible=1
 AddEntity
 
@@ -3091,14 +2955,6 @@ Entity.point[1].v=80060074
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=8006007b
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80060078
-Entity.point[1].v=80060075
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=8006007c
 Entity.type=11000
 Entity.construction=0
@@ -3167,14 +3023,6 @@ Entity.point[1].v=8006007d
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=80060084
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80060081
-Entity.point[1].v=8006007e
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=80060085
 Entity.type=11000
 Entity.construction=0
@@ -3240,14 +3088,6 @@ Entity.type=11000
 Entity.construction=0
 Entity.point[0].v=80060089
 Entity.point[1].v=80060086
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=8006008d
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=8006008a
-Entity.point[1].v=80060087
 Entity.actVisible=1
 AddEntity
 
@@ -4215,14 +4055,6 @@ Entity.actNormal.vx=-1.00000000000000000000
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=80070098
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80070092
-Entity.point[1].v=80070091
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=80070099
 Entity.type=11000
 Entity.construction=0
@@ -4288,14 +4120,6 @@ Entity.type=11000
 Entity.construction=0
 Entity.point[0].v=8007009d
 Entity.point[1].v=8007009a
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=800700a1
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=8007009e
-Entity.point[1].v=8007009b
 Entity.actVisible=1
 AddEntity
 
@@ -4367,14 +4191,6 @@ Entity.point[1].v=800700a3
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=800700aa
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=800700a7
-Entity.point[1].v=800700a4
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=800700ab
 Entity.type=11000
 Entity.construction=0
@@ -4443,14 +4259,6 @@ Entity.point[1].v=800700ac
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=800700b3
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=800700b0
-Entity.point[1].v=800700ad
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=800700b4
 Entity.type=5003
 Entity.construction=0
@@ -4458,14 +4266,6 @@ Entity.point[0].v=80070016
 Entity.actPoint.x=5.00000000000000000000
 Entity.actPoint.y=5.00000000000000000000
 Entity.actNormal.vx=-1.00000000000000000000
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=800700b5
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80070094
-Entity.point[1].v=80070093
 Entity.actVisible=1
 AddEntity
 
@@ -4534,14 +4334,6 @@ Entity.point[1].v=800700b7
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=800700be
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=800700bb
-Entity.point[1].v=800700b8
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=800700bf
 Entity.type=11000
 Entity.construction=0
@@ -4602,14 +4394,6 @@ Entity.type=11000
 Entity.construction=0
 Entity.point[0].v=800700c3
 Entity.point[1].v=800700c0
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=800700c7
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=800700c4
-Entity.point[1].v=800700c1
 Entity.actVisible=1
 AddEntity
 
@@ -4679,14 +4463,6 @@ Entity.point[1].v=800700c9
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=800700d0
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=800700cd
-Entity.point[1].v=800700ca
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=800700d1
 Entity.type=5003
 Entity.construction=0
@@ -4694,14 +4470,6 @@ Entity.point[0].v=80070026
 Entity.actPoint.x=15.00000000000000000000
 Entity.actPoint.y=5.00000000000000000000
 Entity.actNormal.vx=-1.00000000000000000000
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=800700d2
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80070096
-Entity.point[1].v=80070095
 Entity.actVisible=1
 AddEntity
 
@@ -4773,14 +4541,6 @@ Entity.point[1].v=800700d4
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=800700db
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=800700d8
-Entity.point[1].v=800700d5
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=800700dc
 Entity.type=11000
 Entity.construction=0
@@ -4846,14 +4606,6 @@ Entity.type=11000
 Entity.construction=0
 Entity.point[0].v=800700e0
 Entity.point[1].v=800700dd
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=800700e4
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=800700e1
-Entity.point[1].v=800700de
 Entity.actVisible=1
 AddEntity
 
@@ -4925,14 +4677,6 @@ Entity.point[1].v=800700e6
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=800700ed
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=800700ea
-Entity.point[1].v=800700e7
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=800700ee
 Entity.type=2010
 Entity.construction=0
@@ -4985,14 +4729,6 @@ Entity.point[0].v=80070036
 Entity.actPoint.x=-5.00000000000000000000
 Entity.actPoint.y=-5.00000000000000000000
 Entity.actNormal.vx=-1.00000000000000000000
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=800700f5
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=800700ef
-Entity.point[1].v=800700ee
 Entity.actVisible=1
 AddEntity
 
@@ -5064,14 +4800,6 @@ Entity.point[1].v=800700f7
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=800700fe
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=800700fb
-Entity.point[1].v=800700f8
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=800700ff
 Entity.type=11000
 Entity.construction=0
@@ -5134,14 +4862,6 @@ Entity.type=11000
 Entity.construction=0
 Entity.point[0].v=80070103
 Entity.point[1].v=80070100
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=80070107
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80070104
-Entity.point[1].v=80070101
 Entity.actVisible=1
 AddEntity
 
@@ -5208,14 +4928,6 @@ Entity.point[1].v=80070109
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=80070110
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=8007010d
-Entity.point[1].v=8007010a
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=80070111
 Entity.type=5003
 Entity.construction=0
@@ -5223,14 +4935,6 @@ Entity.point[0].v=80070046
 Entity.actPoint.x=5.00000000000000000000
 Entity.actPoint.y=-5.00000000000000000000
 Entity.actNormal.vx=-1.00000000000000000000
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=80070112
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=800700f1
-Entity.point[1].v=800700f0
 Entity.actVisible=1
 AddEntity
 
@@ -5299,14 +5003,6 @@ Entity.point[1].v=80070114
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=8007011b
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80070118
-Entity.point[1].v=80070115
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=8007011c
 Entity.type=11000
 Entity.construction=0
@@ -5364,14 +5060,6 @@ Entity.type=11000
 Entity.construction=0
 Entity.point[0].v=80070120
 Entity.point[1].v=8007011d
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=80070124
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80070121
-Entity.point[1].v=8007011e
 Entity.actVisible=1
 AddEntity
 
@@ -5436,14 +5124,6 @@ Entity.point[1].v=80070126
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=8007012d
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=8007012a
-Entity.point[1].v=80070127
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=8007012e
 Entity.type=5003
 Entity.construction=0
@@ -5451,14 +5131,6 @@ Entity.point[0].v=80070056
 Entity.actPoint.x=15.00000000000000000000
 Entity.actPoint.y=-5.00000000000000000000
 Entity.actNormal.vx=-1.00000000000000000000
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=8007012f
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=800700f3
-Entity.point[1].v=800700f2
 Entity.actVisible=1
 AddEntity
 
@@ -5530,14 +5202,6 @@ Entity.point[1].v=80070131
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=80070138
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80070135
-Entity.point[1].v=80070132
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=80070139
 Entity.type=11000
 Entity.construction=0
@@ -5600,14 +5264,6 @@ Entity.type=11000
 Entity.construction=0
 Entity.point[0].v=8007013d
 Entity.point[1].v=8007013a
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=80070141
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=8007013e
-Entity.point[1].v=8007013b
 Entity.actVisible=1
 AddEntity
 
@@ -5674,14 +5330,6 @@ Entity.point[1].v=80070143
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=8007014a
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80070147
-Entity.point[1].v=80070144
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=8007014b
 Entity.type=2010
 Entity.construction=0
@@ -5740,14 +5388,6 @@ Entity.point[0].v=80070066
 Entity.actPoint.x=-5.00000000000000000000
 Entity.actPoint.y=-15.00000000000000000000
 Entity.actNormal.vx=-1.00000000000000000000
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=80070152
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=8007014c
-Entity.point[1].v=8007014b
 Entity.actVisible=1
 AddEntity
 
@@ -5819,14 +5459,6 @@ Entity.point[1].v=80070154
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=8007015b
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80070158
-Entity.point[1].v=80070155
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=8007015c
 Entity.type=11000
 Entity.construction=0
@@ -5892,14 +5524,6 @@ Entity.type=11000
 Entity.construction=0
 Entity.point[0].v=80070160
 Entity.point[1].v=8007015d
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=80070164
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80070161
-Entity.point[1].v=8007015e
 Entity.actVisible=1
 AddEntity
 
@@ -5971,14 +5595,6 @@ Entity.point[1].v=80070166
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=8007016d
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=8007016a
-Entity.point[1].v=80070167
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=8007016e
 Entity.type=5003
 Entity.construction=0
@@ -5986,14 +5602,6 @@ Entity.point[0].v=80070076
 Entity.actPoint.x=5.00000000000000000000
 Entity.actPoint.y=-15.00000000000000000000
 Entity.actNormal.vx=-1.00000000000000000000
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=8007016f
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=8007014e
-Entity.point[1].v=8007014d
 Entity.actVisible=1
 AddEntity
 
@@ -6062,14 +5670,6 @@ Entity.point[1].v=80070171
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=80070178
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80070175
-Entity.point[1].v=80070172
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=80070179
 Entity.type=11000
 Entity.construction=0
@@ -6130,14 +5730,6 @@ Entity.type=11000
 Entity.construction=0
 Entity.point[0].v=8007017d
 Entity.point[1].v=8007017a
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=80070181
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=8007017e
-Entity.point[1].v=8007017b
 Entity.actVisible=1
 AddEntity
 
@@ -6207,14 +5799,6 @@ Entity.point[1].v=80070183
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=8007018a
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80070187
-Entity.point[1].v=80070184
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=8007018b
 Entity.type=5003
 Entity.construction=0
@@ -6222,14 +5806,6 @@ Entity.point[0].v=80070086
 Entity.actPoint.x=15.00000000000000000000
 Entity.actPoint.y=-15.00000000000000000000
 Entity.actNormal.vx=-1.00000000000000000000
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=8007018c
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80070150
-Entity.point[1].v=8007014f
 Entity.actVisible=1
 AddEntity
 
@@ -6301,14 +5877,6 @@ Entity.point[1].v=8007018e
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=80070195
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80070192
-Entity.point[1].v=8007018f
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=80070196
 Entity.type=11000
 Entity.construction=0
@@ -6377,14 +5945,6 @@ Entity.point[1].v=80070197
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=8007019e
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=8007019b
-Entity.point[1].v=80070198
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=8007019f
 Entity.type=11000
 Entity.construction=0
@@ -6450,14 +6010,6 @@ Entity.type=11000
 Entity.construction=0
 Entity.point[0].v=800701a3
 Entity.point[1].v=800701a0
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=800701a7
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=800701a4
-Entity.point[1].v=800701a1
 Entity.actVisible=1
 AddEntity
 

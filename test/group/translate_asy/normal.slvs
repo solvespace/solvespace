@@ -736,14 +736,6 @@ Entity.point[1].v=80030002
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=80030009
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80030006
-Entity.point[1].v=80030003
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=8003000a
 Entity.type=11000
 Entity.construction=0
@@ -809,14 +801,6 @@ Entity.type=11000
 Entity.construction=0
 Entity.point[0].v=8003000e
 Entity.point[1].v=8003000b
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=80030012
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=8003000f
-Entity.point[1].v=8003000c
 Entity.actVisible=1
 AddEntity
 
@@ -888,14 +872,6 @@ Entity.point[1].v=80030014
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=8003001b
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80030018
-Entity.point[1].v=80030015
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=8003001c
 Entity.type=11000
 Entity.construction=0
@@ -961,14 +937,6 @@ Entity.type=11000
 Entity.construction=0
 Entity.point[0].v=80030020
 Entity.point[1].v=8003001d
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=80030024
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80030021
-Entity.point[1].v=8003001e
 Entity.actVisible=1
 AddEntity
 
@@ -1094,14 +1062,6 @@ Entity.point[1].v=80040002
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=80040009
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80040006
-Entity.point[1].v=80040003
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=8004000a
 Entity.type=11000
 Entity.construction=0
@@ -1167,14 +1127,6 @@ Entity.type=11000
 Entity.construction=0
 Entity.point[0].v=8004000e
 Entity.point[1].v=8004000b
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=80040012
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=8004000f
-Entity.point[1].v=8004000c
 Entity.actVisible=1
 AddEntity
 
@@ -1246,14 +1198,6 @@ Entity.point[1].v=80040014
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=8004001b
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80040018
-Entity.point[1].v=80040015
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=8004001c
 Entity.type=11000
 Entity.construction=0
@@ -1319,14 +1263,6 @@ Entity.type=11000
 Entity.construction=0
 Entity.point[0].v=80040020
 Entity.point[1].v=8004001d
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=80040024
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80040021
-Entity.point[1].v=8004001e
 Entity.actVisible=1
 AddEntity
 
@@ -1452,14 +1388,6 @@ Entity.point[1].v=80040058
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=8004005f
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=8004005c
-Entity.point[1].v=80040059
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=80040060
 Entity.type=11000
 Entity.construction=0
@@ -1523,14 +1451,6 @@ Entity.type=11000
 Entity.construction=0
 Entity.point[0].v=80040064
 Entity.point[1].v=80040061
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=80040068
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80040065
-Entity.point[1].v=80040062
 Entity.actVisible=1
 AddEntity
 
@@ -1603,14 +1523,6 @@ Entity.point[1].v=8004006a
 Entity.actVisible=1
 AddEntity
 
-Entity.h.v=80040071
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=8004006e
-Entity.point[1].v=8004006b
-Entity.actVisible=1
-AddEntity
-
 Entity.h.v=80040072
 Entity.type=11000
 Entity.construction=0
@@ -1679,14 +1591,6 @@ Entity.type=11000
 Entity.construction=0
 Entity.point[0].v=80040076
 Entity.point[1].v=80040073
-Entity.actVisible=1
-AddEntity
-
-Entity.h.v=8004007a
-Entity.type=11000
-Entity.construction=0
-Entity.point[0].v=80040077
-Entity.point[1].v=80040074
 Entity.actVisible=1
 AddEntity
 

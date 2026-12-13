@@ -65,6 +65,104 @@ bool Sketch::EntityExists(hEntity he) {
 
 // Remove the group if anything it depends on doesn't exist. Returns true
 // if it was removed.
+// Entity references in constraints, and the groups' own, to entities that
+// are about to go: old handle -> new.
+static void RetargetHandle(hEntity *h, const std::map<uint32_t, uint32_t> &aliases) {
+    auto it = aliases.find(h->v);
+    if(it != aliases.end()) h->v = it->second;
+}
+
+// Where two curves of a sketch meet there are two coincident points, and an
+// extrusion, lathe or revolve makes its line (circle, arc, with a center and
+// normal) for only one of them (Group::LoopVertices()). Which one can
+// change: when a loop is dragged from inside another to outside it (a hole
+// becomes an outline) it turns the other way; when the base group has no
+// workplane to measure the loops' direction against; when the sketch was
+// open, so every point had its line. Files saved before 3.3 have both. In
+// all of these, constraints and later groups that use the other point's
+// entity would be pruned: move them onto the entity that is made, and drop
+// constraints that become duplicates. aliases collects old -> new handles
+// over one regeneration, so copies of those entities in later groups
+// (translate, rotate) follow too. Call after g->Generate() and before g's
+// constraints are checked.
+void Sketch::RetargetVertexDuplicates(Group *g, std::map<uint32_t, uint32_t> *aliases,
+                                      bool *tagged) {
+    size_t before = aliases->size();
+
+    // This group's entities for the other point of each vertex, where it
+    // had them before.
+    std::vector<int> kinds;
+    if(g->type == Group::Type::EXTRUDE) {
+        kinds = { Group::REMAP_PT_TO_LINE };
+    } else if(g->type == Group::Type::LATHE || g->type == Group::Type::REVOLVE) {
+        kinds = { Group::REMAP_PT_TO_ARC, Group::REMAP_LATHE_ARC_CENTER,
+                  Group::REMAP_PT_TO_NORMAL };
+    }
+    std::vector<LoopVertex> verts;
+    if(!kinds.empty()) g->LoopVertices(this, &verts);
+    for(const LoopVertex &lv : verts) {
+        for(int kind : kinds) {
+            auto it = g->remap.find({ lv.other, kind });
+            if(it == g->remap.end()) continue;
+            hEntity oldh = g->h.entity(it->second.v),
+                    newh = g->Remap(lv.kept, kind);
+            if(EntityExists(oldh) || !EntityExists(newh)) continue;
+            (*aliases)[oldh.v] = newh.v;
+        }
+    }
+
+    // Copies, in this group, of entities aliased earlier. The remap gains
+    // entries in the loop, so collect them first.
+    if(!aliases->empty()) {
+        std::vector<EntityKey> keys;
+        for(auto &kv : g->remap) {
+            if(aliases->count(kv.first.input.v)) keys.push_back(kv.first);
+        }
+        for(const EntityKey &k : keys) {
+            hEntity oldh = g->h.entity(g->remap[k].v),
+                    newh = g->Remap({ (*aliases)[k.input.v] }, k.copyNumber);
+            if(EntityExists(oldh) || !EntityExists(newh)) continue;
+            (*aliases)[oldh.v] = newh.v;
+        }
+    }
+    if(aliases->size() == before) return;
+
+    // Move the references. Earlier groups can't use these entities.
+    bool later = false;
+    for(hGroup hgl : groupOrder) {
+        if(hgl == g->h) later = true;
+        if(!later || hgl == g->h) continue;
+        Group *gl = GetGroup(hgl);
+        RetargetHandle(&gl->predef.origin,  *aliases);
+        RetargetHandle(&gl->predef.entityB, *aliases);
+        RetargetHandle(&gl->predef.entityC, *aliases);
+    }
+    std::vector<hConstraint> moved;
+    for(Constraint &c : constraint) {
+        Constraint was = c;
+        RetargetHandle(&c.workplane, *aliases);
+        RetargetHandle(&c.ptA,       *aliases);
+        RetargetHandle(&c.ptB,       *aliases);
+        RetargetHandle(&c.entityA,   *aliases);
+        RetargetHandle(&c.entityB,   *aliases);
+        RetargetHandle(&c.entityC,   *aliases);
+        RetargetHandle(&c.entityD,   *aliases);
+        if(!c.Equals(was)) moved.push_back(c.h);
+    }
+    // Where two constraints were on the two duplicates, they may now be the
+    // same constraint twice.
+    for(hConstraint hc : moved) {
+        Constraint *c = constraint.FindById(hc);
+        if(c->tag) continue;
+        for(Constraint &o : constraint) {
+            if(o.h == c->h || o.tag || !o.Equals(*c)) continue;
+            c->tag = 1;
+            *tagged = true;
+            break;
+        }
+    }
+}
+
 bool Sketch::PruneGroup(Group *g) {
     if(GroupsInOrder(g->opA, g->h) &&
        EntityExists(g->predef.origin) &&
@@ -160,6 +258,8 @@ void Sketch::GenerateEntities(const GenerateOptions &opts, GenerateResult *resul
     // pruning must be removed before a group is solved, and the solver's marks
     // cleared afterwards, or they would be mistaken for each other.
     bool constraintsTagged = false;
+    // See RetargetVertexDuplicates().
+    std::map<uint32_t, uint32_t> vertexAliases;
 
     // Prune any requests and constraints that belong to non-existent groups
     for(auto &r : request) {
@@ -263,6 +363,11 @@ void Sketch::GenerateEntities(const GenerateOptions &opts, GenerateResult *resul
         // Regenerate the group
         g->Generate(this, &entity, &param);
 
+        // Move references to the lines (circles, arcs) an extrusion (lathe,
+        // revolve) made for the other point of a vertex onto the ones it
+        // makes now.
+        RetargetVertexDuplicates(g, &vertexAliases, &constraintsTagged);
+
         // Regenerate constraints, tagging any dead ones for pruning
         for(auto &c : constraint) {
             if(c.group != hg) {
@@ -304,6 +409,7 @@ void Sketch::GenerateEntities(const GenerateOptions &opts, GenerateResult *resul
                 newp->free = prevp->free;
             }
         }
+        g->OrientRevolveArcs(this);
 
         // A named parameter given by an expression gets its value from the
         // (already solved) parameters of earlier groups. If a name isn't
@@ -333,6 +439,7 @@ void Sketch::GenerateEntities(const GenerateOptions &opts, GenerateResult *resul
                     SolveGroup(hg, opts.sys, opts.dragged, opts.andFindFree,
                                opts.timeoutRedundantConstr);
                     constraint.ClearTags();
+                    g->OrientRevolveArcs(this);
                     g->GenerateLoops(this);
                 }
             } else {

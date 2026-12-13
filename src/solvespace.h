@@ -446,6 +446,8 @@ public:
     bool EntityExists(hEntity he);
     bool GroupsInOrder(hGroup hbefore, hGroup hafter);
     bool PruneGroup(Group *g);
+    void RetargetVertexDuplicates(Group *g, std::map<uint32_t, uint32_t> *aliases,
+                                  bool *tagged);
     int RemoveTaggedConstraints(bool *tagged);
     // Set the parameters of the three reference workplanes
     void ForceReferences();
