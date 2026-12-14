@@ -1310,6 +1310,7 @@ msgid ""
 "    * a point (through the point, orthogonal to coordinate axes)\n"
 "    * a point and two line segments (through the point, parallel to the lines)\n"
 "    * a point and a normal (through the point, orthogonal to the normal)\n"
+"    * a face (on the face, pointing outwards)\n"
 "    * a workplane (copy of the workplane)\n"
 msgstr ""
 "Seleção inválida para novo esboço em plano de trabalho. Este grupo pode ser criado com:\n"
@@ -1317,7 +1318,12 @@ msgstr ""
 "    * um ponto (pelo ponto, ortogonal aos eixos de coordenadas)\n"
 "    * um ponto e dois segmentos de linha (pelo ponto, paralelo às linhas)\n"
 "    * um ponto e uma normal (pelo ponto, ortogonal à normal)\n"
+"    * uma face (sobre a face, apontando para fora)\n"
 "    * um plano de trabalho (cópia do plano de trabalho)\n"
+
+#: group.cpp:203
+msgid "Could not determine the outside of the selected face."
+msgstr "Não foi possível determinar o exterior da face selecionada."
 
 #: group.cpp:170
 msgid ""

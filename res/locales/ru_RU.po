@@ -1388,6 +1388,7 @@ msgid ""
 "    * a point and two line segments (through the point, parallel to the "
 "lines)\n"
 "    * a point and a normal (through the point, orthogonal to the normal)\n"
+"    * a face (on the face, pointing outwards)\n"
 "    * a workplane (copy of the workplane)\n"
 msgstr ""
 "Неправильное выделение для создания эскиза в рабочей плоскости. Группа может "
@@ -1396,7 +1397,12 @@ msgstr ""
 "    * точку (через точку, ортогонально осям координат)\n"
 "    * точку и два отрезка (через точку, параллельно отрезкам)\n"
 "    * точку и нормаль (через точку, ортогонально нормали)\n"
+"    * грань (на грани, направлена наружу)\n"
 "    * рабочую плоскость (копию рабочей плоскости)\n"
+
+#: group.cpp:203
+msgid "Could not determine the outside of the selected face."
+msgstr "Не удалось определить внешнюю сторону выбранной грани."
 
 #: group.cpp:170
 msgid ""

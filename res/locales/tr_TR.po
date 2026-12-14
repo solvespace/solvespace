@@ -1369,6 +1369,7 @@ msgid ""
 "    * a point and two line segments (through the point, parallel to the "
 "lines)\n"
 "    * a point and a normal (through the point, orthogonal to the normal)\n"
+"    * a face (on the face, pointing outwards)\n"
 "    * a workplane (copy of the workplane)\n"
 msgstr ""
 "Çalışma düzleminde yeni çizim oluşturmak için hatalı seçim. Bu grup "
@@ -1377,7 +1378,12 @@ msgstr ""
 "    * bir nokta (noktadan geçen, koordinat eksenine dik)\n"
 "    * bir nokta ve iki doğru parçası (noktadan geçen, doğrulara paralel)\n"
 "    * bir nokta ve bir normal (noktadan normale dik)\n"
+"    * bir yüzey (yüzey üzerinde, dışa bakan)\n"
 "    * bir çalışma düzlemi (çalışma düzleminin kopyası)\n"
+
+#: group.cpp:203
+msgid "Could not determine the outside of the selected face."
+msgstr "Seçilen yüzeyin dış tarafı belirlenemedi."
 
 #: group.cpp:170
 msgid ""

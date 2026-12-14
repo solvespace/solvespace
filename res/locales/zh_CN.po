@@ -1319,6 +1319,7 @@ msgid ""
 "    * a point and two line segments (through the point, parallel to the "
 "lines)\n"
 "    * a point and a normal (through the point, orthogonal to the normal)\n"
+"    * a face (on the face, pointing outwards)\n"
 "    * a workplane (copy of the workplane)\n"
 msgstr ""
 "\"在新工作面绘制\"的选择错误。该组可创建以：\n"
@@ -1326,7 +1327,12 @@ msgstr ""
 "    * 一点（穿过该点，与坐标轴正交）\n"
 "    * 一点与两条线段（穿过点，平行于线）\n"
 "    * 一点和一条法线（穿过点，正交于法线）\n"
+"    * 一个面（位于该面上，朝外）\n"
 "    * 工作面（副本）\n"
+
+#: group.cpp:203
+msgid "Could not determine the outside of the selected face."
+msgstr "无法确定所选面的外侧。"
 
 #: group.cpp:170
 msgid ""

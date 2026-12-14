@@ -1341,6 +1341,7 @@ msgid ""
 "    * a point and two line segments (through the point, parallel to the "
 "lines)\n"
 "    * a point and a normal (through the point, orthogonal to the normal)\n"
+"    * a face (on the face, pointing outwards)\n"
 "    * a workplane (copy of the workplane)\n"
 msgstr ""
 "作業平面にスケッチを作成できませんでした。次のように選択してください。\n"
@@ -1348,7 +1349,12 @@ msgstr ""
 "　* 点 (点を通り、座標軸に直交する作業平面を作成します)\n"
 "　* 点と、2 つの線分 (点を通り、直線に平行する作業平面を作成します)\n"
 "　* 点と、法線 (点を通り、法線と直交する作業平面を作成します)\n"
+"　* 面 (面上に、外向きの作業平面を作成します)\n"
 "　* 作業平面 (あるいは作業平面のコピー)\n"
+
+#: group.cpp:203
+msgid "Could not determine the outside of the selected face."
+msgstr "選択した面の外側を判定できませんでした。"
 
 #: group.cpp:170
 msgid ""

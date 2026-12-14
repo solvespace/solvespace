@@ -1361,6 +1361,7 @@ msgid ""
 "    * a point and two line segments (through the point, parallel to the "
 "lines)\n"
 "    * a point and a normal (through the point, orthogonal to the normal)\n"
+"    * a face (on the face, pointing outwards)\n"
 "    * a workplane (copy of the workplane)\n"
 msgstr ""
 "Selección incorrecta para un nuevo croquis en el plano de trabajo. Este "
@@ -1370,7 +1371,12 @@ msgstr ""
 "    * un punto y dos segmentos de línea (a través del punto, paralelo a "
 "líneas)\n"
 "    * un punto y una normal (a través del punto, ortogonal a la normal)\n"
+"    * una cara (sobre la cara, apuntando hacia afuera)\n"
 "    * un plano de trabajo (copia de un plano de trabajo)\n"
+
+#: group.cpp:203
+msgid "Could not determine the outside of the selected face."
+msgstr "No se pudo determinar el exterior de la cara seleccionada."
 
 #: group.cpp:170
 msgid ""
