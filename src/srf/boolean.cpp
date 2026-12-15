@@ -153,7 +153,16 @@ SCurve SCurve::MakeCopySplitAgainst(SShell *agnstA, SShell *agnstB,
                 } else {
                     (pi->srf)->PointOnSurfaces(srfA, srfB, &(puv.x), &(puv.y));
                 }
-                pi->p = (pi->srf)->PointAt(puv);
+                Vector refined = (pi->srf)->PointAt(puv);
+                // Where the surface crosses the curve more than once, the
+                // refinement can converge to another crossing, far away; that
+                // point doesn't belong on this segment, and inserting it here
+                // would make the curve fold back on itself. Drop it.
+                if((refined.Minus(pi->p)).MagSquared() > ((p->p).Minus(prev.p)).MagSquared()) {
+                    pi->tag = 1;
+                    continue;
+                }
+                pi->p = refined;
             }
             il.RemoveTagged();
         }
