@@ -378,7 +378,7 @@ public:
     bool ContainsPlaneCurve(SCurve *sc) const;
     bool PointOnPatch(Vector p);
     double EndOfCurveOnPatch(const SBezier *sb, double ton, double toff);
-    bool PartOfCurveOn(const SBezier *sb, SBezier *part);
+    void PartsOfCurveOn(const SBezier *sb, std::vector<SBezier> *parts);
     bool IsExtrusion(SBezier *of, Vector *along) const;
     bool IsCylinder(Vector *axis, Vector *center, double *r,
                         Vector *start, Vector *finish) const;

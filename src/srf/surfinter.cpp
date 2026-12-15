@@ -677,9 +677,10 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
                 if(sc.source == SCurve::Source::INTERSECTION) continue;
                 if(!sc.isExact) continue;
                 if((sc.surfA != splane->h) && (sc.surfB != splane->h)) continue;
-                SBezier bezier;
-                if(sext->PartOfCurveOn(&sc.exact, &bezier)) {
-                    AddExactIntersectionCurve(&bezier, b, agnstA, agnstB, into);
+                std::vector<SBezier> parts;
+                sext->PartsOfCurveOn(&sc.exact, &parts);
+                for(SBezier &part : parts) {
+                    AddExactIntersectionCurve(&part, b, agnstA, agnstB, into);
                     foundExact = true;
                 }
             }
@@ -873,19 +874,21 @@ bool SSurface::ContainsPlaneCurve(SCurve *sc) const {
 // Is the point p on this patch, within its range of u and v?
 //-----------------------------------------------------------------------------
 bool SSurface::PointOnPatch(Vector p) {
-    Point2d puv;
-    ClosestPointTo(p, &puv, /*mustConverge=*/false);
-    if(puv.x < -LENGTH_EPS || puv.x > 1 + LENGTH_EPS ||
-       puv.y < -LENGTH_EPS || puv.y > 1 + LENGTH_EPS)
+    double u, v;
+    ClosestPointTo(p, &u, &v, /*mustConverge=*/false);
+    if(u < -LENGTH_EPS || u > 1 + LENGTH_EPS ||
+       v < -LENGTH_EPS || v > 1 + LENGTH_EPS)
     {
         return false;
     }
-    return PointAt(puv).Equals(p, LENGTH_EPS);
+    return PointAt(u, v).Equals(p, LENGTH_EPS);
 }
 
 //-----------------------------------------------------------------------------
 // Find where the part of the curve sb on this patch ends, between the
 // parameter ton, where the curve is on the patch, and toff, where it is not.
+// Each step halves the interval, so 40 steps find the end to within 2^-40 of
+// the curve's parameter range.
 //-----------------------------------------------------------------------------
 double SSurface::EndOfCurveOnPatch(const SBezier *sb, double ton, double toff) {
     for(int i = 0; i < 40; i++) {
@@ -900,46 +903,50 @@ double SSurface::EndOfCurveOnPatch(const SBezier *sb, double ton, double toff) {
 }
 
 //-----------------------------------------------------------------------------
-// Does the curve sb, or one piece of it, lie on this patch? If so, return
-// that piece in part.
+// The pieces of the curve sb that lie on this patch, added to parts. The
+// curve is checked at n + 1 evenly spaced points; each run of points on the
+// patch is one piece, whose ends are then found by bisection. A piece, or a
+// gap between two pieces, shorter than 1/n of the curve can be missed.
 //-----------------------------------------------------------------------------
-bool SSurface::PartOfCurveOn(const SBezier *sb, SBezier *part) {
+void SSurface::PartsOfCurveOn(const SBezier *sb, std::vector<SBezier> *parts) {
     const int n = 32;
     bool on[n + 1];
-    int first = -1, last = -1;
     for(int i = 0; i <= n; i++) {
         on[i] = PointOnPatch(sb->PointAt((double)i / n));
-        if(on[i]) {
-            if(first < 0) first = i;
-            last = i;
+    }
+
+    int i = 0;
+    while(i <= n) {
+        if(!on[i]) {
+            i++;
+            continue;
         }
-    }
-    // It must be on the patch at two or more of the sample points, and in
-    // one piece.
-    if(first < 0 || first == last) return false;
-    for(int i = first; i <= last; i++) {
-        if(!on[i]) return false;
-    }
+        int first = i;
+        while(i <= n && on[i]) i++;
+        int last = i - 1;
+        // On the patch at only one point: the curve just touches it, as where
+        // it ends at the patch's edge.
+        if(first == last) continue;
 
-    double t0 = 0, t1 = 1;
-    if(first > 0) {
-        t0 = EndOfCurveOnPatch(sb, (double)first / n, (double)(first - 1) / n);
-    }
-    if(last < n) {
-        t1 = EndOfCurveOnPatch(sb, (double)last / n, (double)(last + 1) / n);
-    }
+        double t0 = 0, t1 = 1;
+        if(first > 0) {
+            t0 = EndOfCurveOnPatch(sb, (double)first / n, (double)(first - 1) / n);
+        }
+        if(last < n) {
+            t1 = EndOfCurveOnPatch(sb, (double)last / n, (double)(last + 1) / n);
+        }
 
-    SBezier bef, aft;
-    *part = *sb;
-    if(t1 < 1) {
-        part->SplitAt(t1, &bef, &aft);
-        *part = bef;
+        SBezier part = *sb, bef, aft;
+        if(t1 < 1) {
+            part.SplitAt(t1, &bef, &aft);
+            part = bef;
+        }
+        if(t0 > 0) {
+            part.SplitAt(t0 / t1, &bef, &aft);
+            part = aft;
+        }
+        if(!(part.Start()).Equals(part.Finish())) parts->push_back(part);
     }
-    if(t0 > 0) {
-        part->SplitAt(t0 / t1, &bef, &aft);
-        *part = aft;
-    }
-    return !(part->Start()).Equals(part->Finish());
 }
 
 //-----------------------------------------------------------------------------
