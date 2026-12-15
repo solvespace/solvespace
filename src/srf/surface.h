@@ -332,7 +332,8 @@ public:
                            bool fromTangent, List<MarchPoint> *ends,
                            List<SCurvePt> *pts);
     void AddExactIntersectionCurve(SBezier *sb, SSurface *srfB,
-                          SShell *agnstA, SShell *agnstB, SShell *into);
+                          SShell *agnstA, SShell *agnstB, SShell *into,
+                                   hSCurve onCurve = {});
 
     typedef struct {
         int     tag;
@@ -376,7 +377,7 @@ public:
     bool CoincidentWithPlane(Vector n, double d) const;
     bool CoincidentWith(SSurface *ss, bool sameNormal) const;
     bool ContainsPlaneCurve(SCurve *sc) const;
-    bool PointOnPatch(Vector p);
+    bool PointOnPatch(Vector p, double tol = LENGTH_EPS);
     double EndOfCurveOnPatch(const SBezier *sb, double ton, double toff);
     void PartsOfCurveOn(const SBezier *sb, std::vector<SBezier> *parts);
     bool IsExtrusion(SBezier *of, Vector *along) const;

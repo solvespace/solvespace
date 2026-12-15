@@ -11,8 +11,52 @@ namespace SolveSpace {
 
 extern int FLAG;
 
+//-----------------------------------------------------------------------------
+// The index of the point of sc's pwl at p, a point on the curve. If there is
+// none there, one is inserted in the segment p falls on, as a vertex so that
+// cleanup leaves it.
+//-----------------------------------------------------------------------------
+static int PwlIndexAt(SCurve *sc, Vector p) {
+    for(int i = 0; i < sc->pts.n; i++) {
+        if(sc->pts[i].p.Equals(p)) return i;
+    }
+    int best = -1;
+    double bestDist = VERY_POSITIVE;
+    for(int i = 0; i + 1 < sc->pts.n; i++) {
+        Vector a = sc->pts[i].p, d = sc->pts[i + 1].p.Minus(a);
+        double t = (p.Minus(a)).DivProjected(d);
+        if(t < 0 || t > 1) continue;
+        double dist = p.DistanceToLine(a, d);
+        if(dist < bestDist) {
+            best = i;
+            bestDist = dist;
+        }
+    }
+    if(best < 0) return -1;
+
+    List<SCurvePt> pts = {};
+    for(int i = 0; i < sc->pts.n; i++) {
+        pts.Add(&(sc->pts[i]));
+        if(i == best) {
+            SCurvePt np = {};
+            np.p      = p;
+            np.vertex = true;
+            pts.Add(&np);
+        }
+    }
+    sc->pts.Clear();
+    sc->pts = pts;
+    return best + 1;
+}
+
+//-----------------------------------------------------------------------------
+// Add the exact curve sb as the intersection of this surface and srfB. If
+// sb is a piece of the curve onCurve in into, it follows that curve's pwl,
+// with the piece's ends added to it, so that the two have the same points.
+//-----------------------------------------------------------------------------
 void SSurface::AddExactIntersectionCurve(SBezier *sb, SSurface *srfB,
-                                         SShell *agnstA, SShell *agnstB, SShell *into)
+                                         SShell *agnstA, SShell *agnstB, SShell *into,
+                                         hSCurve onCurve)
 {
     SCurve sc = {};
     // Important to keep the order of (surfA, surfB) consistent; when we later
@@ -51,6 +95,26 @@ void SSurface::AddExactIntersectionCurve(SBezier *sb, SSurface *srfB,
             SCurvePt *v;
             for(v = existing->pts.First(); v; v = existing->pts.NextAfter(v)) {
                 sc.pts.Add(v);
+            }
+        } else if(onCurve.v != 0) {
+            SCurve *on = into->curve.FindByIdNoOops(onCurve);
+            int i0 = -1, i1 = -1;
+            if(on) {
+                i0 = PwlIndexAt(on, sb->Start());
+                i1 = PwlIndexAt(on, sb->Finish());
+                // Inserting the second end can move the first one along.
+                if(i0 >= 0) i0 = PwlIndexAt(on, sb->Start());
+            }
+            if(i0 >= 0 && i1 >= 0 && i0 != i1) {
+                existing = on;
+                backwards = (i1 < i0);
+                // The shared points are vertices on both curves, so that
+                // cleanup (RemoveShortSegments()), which judges each curve
+                // by its own surfaces, can't remove one but not the other.
+                for(int i = std::min(i0, i1); i <= std::max(i0, i1); i++) {
+                    on->pts[i].vertex = true;
+                    sc.pts.Add(&(on->pts[i]));
+                }
             }
         }
     }// end omp critical
@@ -680,7 +744,9 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
                 std::vector<SBezier> parts;
                 sext->PartsOfCurveOn(&sc.exact, &parts);
                 for(SBezier &part : parts) {
-                    AddExactIntersectionCurve(&part, b, agnstA, agnstB, into);
+                    // Each piece follows the pwl of this curve's copy in the
+                    // result, so the surfaces that meet along it agree.
+                    AddExactIntersectionCurve(&part, b, agnstA, agnstB, into, sc.newH);
                     foundExact = true;
                 }
             }
@@ -871,29 +937,31 @@ bool SSurface::ContainsPlaneCurve(SCurve *sc) const {
 }
 
 //-----------------------------------------------------------------------------
-// Is the point p on this patch, within its range of u and v?
+// Is the point p on this patch, within its range of u and v, to within tol?
 //-----------------------------------------------------------------------------
-bool SSurface::PointOnPatch(Vector p) {
+bool SSurface::PointOnPatch(Vector p, double tol) {
     double u, v;
     ClosestPointTo(p, &u, &v, /*mustConverge=*/false);
-    if(u < -LENGTH_EPS || u > 1 + LENGTH_EPS ||
-       v < -LENGTH_EPS || v > 1 + LENGTH_EPS)
+    if(u < -tol || u > 1 + tol ||
+       v < -tol || v > 1 + tol)
     {
         return false;
     }
-    return PointAt(u, v).Equals(p, LENGTH_EPS);
+    return PointAt(u, v).Equals(p, tol);
 }
 
 //-----------------------------------------------------------------------------
 // Find where the part of the curve sb on this patch ends, between the
 // parameter ton, where the curve is on the patch, and toff, where it is not.
 // Each step halves the interval, so 40 steps find the end to within 2^-40 of
-// the curve's parameter range.
+// the curve's parameter range. A tolerance much finer than LENGTH_EPS stops
+// it at the patch's edge, not up to LENGTH_EPS past it, so that where the
+// curve crosses from one patch to the next the two ends are the same point.
 //-----------------------------------------------------------------------------
 double SSurface::EndOfCurveOnPatch(const SBezier *sb, double ton, double toff) {
     for(int i = 0; i < 40; i++) {
         double tm = (ton + toff) / 2;
-        if(PointOnPatch(sb->PointAt(tm))) {
+        if(PointOnPatch(sb->PointAt(tm), LENGTH_EPS / 1000)) {
             ton = tm;
         } else {
             toff = tm;
