@@ -426,16 +426,16 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
             Vector tu, tv;
             s->TangentsAt(0, 0, &tu, &tv);
 
-            // Steps in u and v along the line. tx/|tx|^2 and ty/|ty|^2 are
-            // the dual basis of (tu, tv), right even when tu and tv aren't
-            // perpendicular.
-            Vector n  = tu.Cross(tv),
-                   tx = tv.Cross(n).ScaledBy(1.0/tv.MagSquared()),
-                   ty = n.Cross(tu).ScaledBy(1.0/tu.MagSquared());
             double up, vp, ud, vd;
             s->ClosestPointTo(p, &up, &vp);
-            ud = (dl.Dot(tx)) / tx.MagSquared();
-            vd = (dl.Dot(ty)) / ty.MagSquared();
+
+            // Project onto the dual basis to get the steps in u and v, even
+            // when tu and tv aren't perpendicular. Both vectors share the
+            // denominator |tu x tv|^2.
+            Vector n = tu.Cross(tv);
+            double n2 = n.MagSquared();
+            ud = dl.Dot(tv.Cross(n)) / n2;
+            vd = dl.Dot(n.Cross(tu)) / n2;
 
             // so u = up + t*ud
             //    v = vp + t*vd
