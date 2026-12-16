@@ -724,7 +724,6 @@ bool SSurface::PointIntersectingLine(Vector p0, Vector p1, double *u, double *v)
 }
 
 Vector SSurface::ClosestPointOnThisAndSurface(SSurface *srf2, Vector p) {
-    // This is untested.
     int i, j;
     Point2d puv[2];
     SSurface *srf[2] = { this, srf2 };
@@ -733,46 +732,77 @@ Vector SSurface::ClosestPointOnThisAndSurface(SSurface *srf2, Vector p) {
         (srf[j])->ClosestPointTo(p, &(puv[j]), /*mustConverge=*/false);
     }
 
+    Vector bestP = p;
+    double bestGap = VERY_POSITIVE;
+
     for(i = 0; i < 10; i++) {
         Vector tu[2], tv[2], cp[2], n[2];
         double d[2];
+        bool ok = true;
 
         for(j = 0; j < 2; j++) {
             (srf[j])->TangentsAt(puv[j].x, puv[j].y, &(tu[j]), &(tv[j]));
 
             cp[j] = (srf[j])->PointAt(puv[j]);
+            if(!std::isfinite(cp[j].x) || !std::isfinite(cp[j].y) || !std::isfinite(cp[j].z)) {
+                ok = false;
+                break;
+            }
 
-            n[j] = ((tu[j]).Cross(tv[j])).WithMagnitude(1);
+            Vector nRaw = (tu[j]).Cross(tv[j]);
+            if(nRaw.MagSquared() < 1e-24) {
+                ok = false;
+                break;
+            }
+            n[j] = nRaw.WithMagnitude(1);
             d[j] = (n[j]).Dot(cp[j]);
+        }
+        if(!ok) break;
+
+        double gap = (cp[0]).Minus(cp[1]).Magnitude();
+        if(gap < bestGap) {
+            bestGap = gap;
+            bestP = (cp[0]).Plus(cp[1]).ScaledBy(0.5);
         }
 
         if((cp[0]).Equals(cp[1], RATPOLY_EPS)) break;
 
-        Vector p0 = Vector::AtIntersectionOfPlanes(n[0], d[0], n[1], d[1]),
-               dp = (n[0]).Cross(n[1]);
-
-        Vector pc = p.ClosestPointOnLine(p0, dp);
+        Vector dp = (n[0]).Cross(n[1]);
+        Vector pc;
+        if(dp.MagSquared() < 1e-8) {
+            // Nearly parallel/tangent planes: avoid singular plane intersection.
+            pc = (cp[0]).Plus(cp[1]).ScaledBy(0.5);
+        } else {
+            Vector p0 = Vector::AtIntersectionOfPlanes(n[0], d[0], n[1], d[1]);
+            pc = p.ClosestPointOnLine(p0, dp);
+        }
+        if(!std::isfinite(pc.x) || !std::isfinite(pc.y) || !std::isfinite(pc.z)) break;
 
         // Adjust our guess and iterate
         for(j = 0; j < 2; j++) {
+            double tu2 = tu[j].MagSquared(), tv2 = tv[j].MagSquared();
+            if(tu2 < 1e-24 || tv2 < 1e-24) { ok = false; break; }
             Vector n = tu[j].Cross(tv[j]);
-            Vector ty = n.Cross(tu[j]).ScaledBy(1.0/tu[j].MagSquared());
-            Vector tx = tv[j].Cross(n).ScaledBy(1.0/tv[j].MagSquared());
+            Vector ty = n.Cross(tu[j]).ScaledBy(1.0/tu2);
+            Vector tx = tv[j].Cross(n).ScaledBy(1.0/tv2);
+            double tx2 = tx.MagSquared(), ty2 = ty.MagSquared();
+            if(tx2 < 1e-24 || ty2 < 1e-24) { ok = false; break; }
 
             Vector dc = pc.Minus(cp[j]);
-            double du = dc.Dot(tx), dv = dc.Dot(ty);
-            puv[j].x += du / tx.MagSquared();
-            puv[j].y += dv / ty.MagSquared();
+            double du = dc.Dot(tx) / tx2, dv = dc.Dot(ty) / ty2;
+            if(!std::isfinite(du) || !std::isfinite(dv)) { ok = false; break; }
+            puv[j].x += du;
+            puv[j].y += dv;
         }
+        if(!ok) break;
     }
-    if(i >= 10) {
-        dbp("this and srf, didn't converge, d=%g",
-            (puv[0].Minus(puv[1])).Magnitude());
+    if(i >= 10 && bestGap > RATPOLY_EPS) {
+        dbp("this and srf, didn't converge, d=%g", bestGap);
     }
 
-    // If this converged, then the two points are actually equal.
-    return ((srf[0])->PointAt(puv[0])).Plus(
-           ((srf[1])->PointAt(puv[1]))).ScaledBy(0.5);
+    // If this converged, bestP equals the midpoint of the converged surface points;
+    // otherwise it returns the closest finite midpoint found rather than NaN/diverged UV.
+    return bestP;
 }
 
 void SSurface::PointOnSurfaces(SSurface *s1, SSurface *s2, double *up, double *vp)

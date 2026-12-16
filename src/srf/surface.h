@@ -201,6 +201,7 @@ public:
 class SCurve {
 public:
     hSCurve         h;
+    int             tag;
 
     // In a Boolean, C = A op B. The curves in A and B get copied into C, and
     // therefore must get new hSCurves assigned. For the curves in A and B,
@@ -293,6 +294,11 @@ public:
 
     RgbaColor       color;
     uint32_t        face;
+    // Option B: when true, TriangulateInto tags each produced triangle with
+    // STriangle::FLAG_FLIP_DISPLAY_NORMAL so display/back-face consumers see
+    // an orientation opposite to the raw vertex winding. Default false = no-op.
+    bool            flipTriangleNormals = false;
+    bool            excludeFromDisplay = false;
 
     int             degm, degn;
     Vector          ctrl[4][4];
@@ -457,6 +463,8 @@ public:
                       SSurface *edgeSrf);
 
     void MakeFromCopyOf(SShell *a);
+    void MakeFromChamferOf(SShell *src, Group *g, double dist, Sketch *sketch);
+    void MakeFromFilletOf(SShell *src, Group *g, double r, Sketch *sketch);
     void MakeFromTransformationOf(SShell *a,
                                   Vector trans, Quaternion q, double scale);
     void MakeFromAssemblyOf(SShell *a, SShell *b);

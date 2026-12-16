@@ -164,6 +164,10 @@ SSurface SSurface::FromTransformationOf(SSurface *a, Vector t, Quaternion q, dou
     ret.h = a->h;
     ret.color = a->color;
     ret.face = a->face;
+    // Option B: propagate display-flip flag onto transformed copies so that
+    // chamfered solids keep correct display-normals after copy/mirror/translate.
+    ret.flipTriangleNormals = a->flipTriangleNormals;
+    ret.excludeFromDisplay = a->excludeFromDisplay;
 
     ret.degm = a->degm;
     ret.degn = a->degn;
@@ -296,7 +300,8 @@ void SSurface::MakeEdgesInto(SShell *shell, SEdgeList *sel, MakeAs flags,
 {
     STrimBy *stb;
     for(stb = trim.First(); stb; stb = trim.NextAfter(stb)) {
-        SCurve *sc = shell->curve.FindById(stb->curve);
+        SCurve *sc = shell->curve.FindByIdNoOops(stb->curve);
+        if(!sc) continue;  // skip orphaned trim entry
 
         // We have the option to use the curves from another shell; this
         // is relevant when generating the coincident edges while doing the
@@ -338,7 +343,8 @@ void SSurface::MakeSectionEdgesInto(SShell *shell, SEdgeList *sel, SBezierList *
 {
     STrimBy *stb;
     for(stb = trim.First(); stb; stb = trim.NextAfter(stb)) {
-        SCurve *sc = shell->curve.FindById(stb->curve);
+        SCurve *sc = shell->curve.FindByIdNoOops(stb->curve);
+        if(!sc) continue;  // skip orphaned trim entry
         SBezier *sb = &(sc->exact);
 
         if(sbl && sc->isExact && (sb->deg != 1 || !sel)) {
@@ -513,6 +519,38 @@ static void SplitContoursAtRepeatedVertices(SPolygon *poly) {
 void SSurface::TriangulateInto(SShell *shell, SMesh *sm) {
     SEdgeList el = {};
 
+    // Build a UV→XYZ snap map from all trim curve boundary points.
+    // When adjacent surfaces share a boundary curve, both surfaces project
+    // the same 3D curve point to their respective UV spaces via ClosestPointTo,
+    // then convert back via PointAt(). For curved surfaces (or off-surface
+    // trim points), this round-trip introduces floating-point error, causing
+    // shared boundary vertices to differ slightly between surfaces → naked edges.
+    // By snapping mesh vertices back to the original 3D curve points, both
+    // surfaces produce identical boundary vertices at shared edges.
+    struct SnapPt { double u, v; Vector xyz; };
+    std::vector<SnapPt> snapPts;
+    {
+        STrimBy *stb;
+        for(stb = trim.First(); stb; stb = trim.NextAfter(stb)) {
+            SCurve *sc = shell->curve.FindByIdNoOops(stb->curve);
+            if(!sc) continue;
+            bool inCurve = false;
+            int first = stb->backwards ? (sc->pts.n - 1) : 0;
+            int last  = stb->backwards ? 0 : (sc->pts.n - 1);
+            int inc   = stb->backwards ? -1 : 1;
+            for(int i = first; i != (last + inc); i += inc) {
+                Vector *pt = &(sc->pts[i].p);
+                if(pt->Equals(stb->start)) inCurve = true;
+                if(inCurve) {
+                    double su, sv;
+                    ClosestPointTo(*pt, &su, &sv);
+                    snapPts.push_back({su, sv, *pt});
+                }
+                if(pt->Equals(stb->finish)) inCurve = false;
+            }
+        }
+    }
+
     MakeEdgesInto(shell, &el, MakeAs::UV);
 
     SPolygon poly = {};
@@ -542,13 +580,38 @@ void SSurface::TriangulateInto(SShell *shell, SMesh *sm) {
             st->an = NormalAt(st->a.x, st->a.y);
             st->bn = NormalAt(st->b.x, st->b.y);
             st->cn = NormalAt(st->c.x, st->c.y);
-            st->a = PointAt(st->a.x, st->a.y);
-            st->b = PointAt(st->b.x, st->b.y);
-            st->c = PointAt(st->c.x, st->c.y);
+            // Convert UV→XYZ with boundary vertex snapping.
+            for(int v = 0; v < 3; v++) {
+                double pu = st->vertices[v].x, pv = st->vertices[v].y;
+                Vector converted = PointAt(pu, pv);
+                double bestDist = 1e-8;
+                for(const auto &sp : snapPts) {
+                    double du = pu - sp.u, dv = pv - sp.v;
+                    double d2 = du*du + dv*dv;
+                    if(d2 < bestDist) {
+                        bestDist = d2;
+                        converted = sp.xyz;
+                    }
+                }
+                st->vertices[v] = converted;
+            }
             // Works out that my chosen contour direction is inconsistent with
             // the triangle direction, sigh.
             st->FlipNormal();
+            // Option B: If this surface was flagged by the shell builder (e.g.
+            // fillet-style chamfer corner in chamfer.cpp), tag each emitted
+            // triangle so its display-facing consumers (FindEdgeOn front/back,
+            // displayMesh shading, test anyBackFacing) negate the winding-derived
+            // normal via EffectiveNormal(). Edge-matching still uses raw winding,
+            // so closed-manifold topology is preserved.
+            if(this->flipTriangleNormals) {
+                st->flags |= STriangle::FLAG_FLIP_DISPLAY_NORMAL;
+            }
+            if(this->excludeFromDisplay) {
+                st->flags |= STriangle::FLAG_DISPLAY_HIDDEN;
+            }
         }
+
     } else {
         dbp("failed to assemble polygon to trim nurbs surface in uv space");
     }
