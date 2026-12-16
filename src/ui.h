@@ -158,6 +158,7 @@ enum class Command : uint32_t {
     GROUP_HELIX,
     GROUP_LATHE,
     GROUP_REVOLVE,
+    GROUP_LOFT,
     GROUP_ROT,
     GROUP_TRANS,
     GROUP_LINK,
@@ -385,9 +386,13 @@ public:
         // For helix pitch
         HELIX_PITCH           = 802,
         // For named parameters
-        PARAM_NAME            = 810,
-        PARAM_VALUE           = 811,
-        LINK_PARAM_VALUE      = 812
+        PARAM_NAME               = 810,
+        PARAM_VALUE              = 811,
+        LINK_PARAM_VALUE         = 812,
+        // For loft options
+        LOFT_START_WEIGHT        = 820,
+        LOFT_END_WEIGHT          = 821,
+        LOFT_CENTERLINE_SECTIONS = 822
     };
     struct {
         bool        showAgain;
@@ -531,6 +536,13 @@ public:
     static void ScreenChangeGroupScale(int link, uint32_t v);
     static void ScreenChangeHelixPitch(int link, uint32_t v);
     static void ScreenChangePitchOption(int link, uint32_t v);
+    static void ScreenLoftMode(int link, uint32_t v);
+    static void ScreenLoftAddSection(int link, uint32_t v);
+    static void ScreenLoftSectionOp(int link, uint32_t v);
+    static void ScreenLoftEndCond(int link, uint32_t v);
+    static void ScreenLoftConnectorOp(int link, uint32_t v);
+    static void ScreenLoftGuideOp(int link, uint32_t v);
+    static void ScreenLoftCenterlineOp(int link, uint32_t v);
     static void ScreenChangeLightDirection(int link, uint32_t v);
     static void ScreenChangeLightIntensity(int link, uint32_t v);
     static void ScreenChangeLightAmbient(int link, uint32_t v);

@@ -422,6 +422,7 @@ public:
     void MakeFromHelicalRevolutionOf(SBezierLoopSet *sbls, Vector pt, Vector axis, RgbaColor color,
                                      Sketch *sketch, Group *group, double angles, double anglef,
                                      double dists, double distf);
+    void MakeFromLoftOf(Sketch *sketch, Group *group);
     void MakeFirstOrderRevolvedSurfaces(Vector pt, Vector axis, int i0);
     void MakeFromUnionOf(SShell *a, SShell *b);
     void MakeFromDifferenceOf(SShell *a, SShell *b);

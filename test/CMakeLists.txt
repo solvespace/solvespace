@@ -85,6 +85,7 @@ set(testsuite_SOURCES
     group/boolean_tangent_hole/test.cpp
     group/boolean_skewed_extrude/test.cpp
     group/link/test.cpp
+    group/loft/test.cpp
     group/translate_asy/test.cpp
     group/translate_nd/test.cpp
 )

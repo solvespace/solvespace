@@ -113,11 +113,14 @@ void TextWindow::ShowListOfGroups() {
         bool active = (g->h == SS.GW.activeGroup);
         bool shown = g->visible;
         bool ok = g->IsSolvedOkay();
+        bool loftErr = (g->type == Group::Type::LOFT &&
+                        g->loftError.how != LoftError::NONE);
         bool warn = (g->type == Group::Type::DRAWING_WORKPLANE &&
                      g->polyError.how != PolyError::GOOD) ||
                     ((g->type == Group::Type::EXTRUDE ||
                       g->type == Group::Type::LATHE) &&
-                     SK.GetGroup(g->opA)->polyError.how != PolyError::GOOD);
+                     SK.GetGroup(g->opA)->polyError.how != PolyError::GOOD) ||
+                    loftErr;
         int dof = g->solved.dof;
         char sdof[16] = "ok ";
         if(ok && dof > 0) {
@@ -152,7 +155,7 @@ void TextWindow::ShowListOfGroups() {
                // Link to the errors, if a problem occurred while solving
                ok ? (warn ? 'm' : (dof > 0 ? 'i' : 's')) : 'x',
                g->h.v, (&TextWindow::ScreenHowGroupSolved),
-               ok ? ((warn && SS.checkClosedContour) ? "err" : sdof) : "",
+               ok ? (((warn && SS.checkClosedContour) || loftErr) ? "err" : sdof) : "",
                ok ? "" : "ERR",
                // Link to a screen that gives more details on the group
                g->suppress ? 'g' : 'l',
@@ -356,6 +359,427 @@ void TextWindow::ScreenChangePitchOption(int link, uint32_t v) {
         g->valB = 0.0;
     }
     SS.GW.Invalidate();
+}
+
+static bool IsLoftCurveEntity(const Entity *e) {
+    if(!e) return false;
+    switch(e->type) {
+        case Entity::Type::LINE_SEGMENT:
+        case Entity::Type::ARC_OF_CIRCLE:
+        case Entity::Type::CIRCLE:
+        case Entity::Type::CUBIC:
+        case Entity::Type::CUBIC_PERIODIC:
+            return true;
+        default:
+            return false;
+    }
+}
+
+static const char *LoftEndCondName(LoftEndCondition c) {
+    switch(c) {
+        case LoftEndCondition::FREE:              return "free";
+        case LoftEndCondition::NORMAL_TO_PROFILE: return "normal";
+        case LoftEndCondition::DIRECTION_VECTOR:  return "direction";
+        case LoftEndCondition::TANGENT_TO_FACE:   return "tangent to face";
+    }
+    return "free";
+}
+
+void TextWindow::ScreenLoftMode(int link, uint32_t v) {
+    Group *g = SK.group.FindByIdNoOops(SS.TW.shown.group);
+    if(!g || g->type != Group::Type::LOFT) return;
+
+    SS.UndoRemember();
+    switch(link) {
+        case 'm':
+            g->subtype = Group::Subtype::LOFT_SMOOTH;
+            break;
+        case 'M':
+            g->subtype = Group::Subtype::LOFT_RULED;
+            break;
+        case 'C':
+            g->loftClosed = !g->loftClosed;
+            break;
+        case 'p':
+            if(v == (uint32_t)LoftPathMode::NONE ||
+               v == (uint32_t)LoftPathMode::GUIDE_RAILS ||
+               v == (uint32_t)LoftPathMode::CENTERLINE) {
+                g->loftPathMode = (LoftPathMode)v;
+            }
+            break;
+        default:
+            return;
+    }
+
+    SS.MarkGroupDirty(g->h);
+    SS.GenerateAll();
+    SS.GW.Invalidate();
+    SS.ScheduleShowTW();
+}
+
+void TextWindow::ScreenLoftAddSection(int link, uint32_t v) {
+    Group *g = SK.group.FindByIdNoOops(SS.TW.shown.group);
+    if(!g || g->type != Group::Type::LOFT) return;
+
+    SS.GW.GroupSelection();
+    if(SS.GW.selection.n == 0) {
+        Error(_("Select one or more entities from planar sketches before this "
+                "loft, or a datum point for an apex, then click add."));
+        return;
+    }
+
+    std::vector<LoftSection> toAdd;
+    bool sawDuplicate = false;
+    for(int i = 0; i < SS.GW.selection.n; i++) {
+        const GraphicsWindow::Selection &sel = SS.GW.selection[i];
+        if(sel.entity.v == 0) continue;
+        Entity *e = SK.entity.FindByIdNoOops(sel.entity);
+        if(!e) continue;
+        Group *eg = SK.group.FindByIdNoOops(e->group);
+        if(!eg || eg->order >= g->order) continue;
+
+        if(e->IsPoint()) {
+            bool dup = false;
+            for(const LoftSection &s : g->loftSections) {
+                if(s.group.v == 0 && s.point == e->h) dup = true;
+            }
+            for(const LoftSection &s : toAdd) {
+                if(s.group.v == 0 && s.point == e->h) dup = true;
+            }
+            if(dup) {
+                sawDuplicate = true;
+                continue;
+            }
+            LoftSection sec = {};
+            sec.group = { 0 };
+            sec.point = e->h;
+            sec.seamShift = 0;
+            sec.reverse = false;
+            toAdd.push_back(sec);
+        } else if(eg->type == Group::Type::DRAWING_WORKPLANE) {
+            bool dup = false;
+            for(const LoftSection &s : g->loftSections) {
+                if(s.group == eg->h) dup = true;
+            }
+            for(const LoftSection &s : toAdd) {
+                if(s.group == eg->h) dup = true;
+            }
+            if(dup) {
+                sawDuplicate = true;
+                continue;
+            }
+            LoftSection sec = {};
+            sec.group = eg->h;
+            sec.point = { 0 };
+            sec.seamShift = 0;
+            sec.reverse = false;
+            toAdd.push_back(sec);
+        }
+    }
+
+    if(toAdd.empty()) {
+        if(sawDuplicate) {
+            Error(_("Selected sketch or apex point is already in this loft's "
+                    "section list."));
+        } else {
+            Error(_("Bad selection for loft section. Select a curve or "
+                    "workplane from a planar sketch created before this loft, "
+                    "or a point for a start/end apex."));
+        }
+        return;
+    }
+
+    SS.UndoRemember();
+    for(const LoftSection &sec : toAdd) {
+        g->loftSections.push_back(sec);
+    }
+    SS.GW.ClearSelection();
+    SS.MarkGroupDirty(g->h);
+    SS.GenerateAll();
+    SS.GW.Invalidate();
+    SS.ScheduleShowTW();
+}
+
+void TextWindow::ScreenLoftSectionOp(int link, uint32_t v) {
+    Group *g = SK.group.FindByIdNoOops(SS.TW.shown.group);
+    if(!g || g->type != Group::Type::LOFT) return;
+    if(v >= g->loftSections.size()) return;
+
+    size_t idx = (size_t)v;
+    switch(link) {
+        case 'u':
+            if(idx == 0) return;
+            SS.UndoRemember();
+            swap(g->loftSections[idx], g->loftSections[idx - 1]);
+            break;
+        case 'd':
+            if(idx + 1 >= g->loftSections.size()) return;
+            SS.UndoRemember();
+            swap(g->loftSections[idx], g->loftSections[idx + 1]);
+            break;
+        case 's':
+            if(g->loftSections[idx].group.v == 0) return;
+            SS.UndoRemember();
+            g->loftSections[idx].seamShift++;
+            break;
+        case 'f':
+            if(g->loftSections[idx].group.v == 0) return;
+            SS.UndoRemember();
+            g->loftSections[idx].reverse = !g->loftSections[idx].reverse;
+            break;
+        case 'x':
+            SS.UndoRemember();
+            g->loftSections.erase(g->loftSections.begin() + idx);
+            break;
+        default:
+            return;
+    }
+
+    SS.MarkGroupDirty(g->h);
+    SS.GenerateAll();
+    SS.GW.Invalidate();
+    SS.ScheduleShowTW();
+}
+
+void TextWindow::ScreenLoftEndCond(int link, uint32_t v) {
+    Group *g = SK.group.FindByIdNoOops(SS.TW.shown.group);
+    if(!g || g->type != Group::Type::LOFT) return;
+
+    switch(link) {
+        case 's':
+        case 'e': {
+            bool isStart = (link == 's');
+            LoftEndCondition &cond = isStart ? g->loftStartCond : g->loftEndCond;
+            hEntity &dir = isStart ? g->loftStartDir : g->loftEndDir;
+            SS.UndoRemember();
+            cond = (LoftEndCondition)(((uint32_t)cond + 1) % 4);
+            if(dir.v != 0) {
+                Entity *re = SK.entity.FindByIdNoOops(dir);
+                if(!re ||
+                   (cond == LoftEndCondition::DIRECTION_VECTOR &&
+                    !re->HasVector() && !re->IsNormal()) ||
+                   (cond == LoftEndCondition::TANGENT_TO_FACE &&
+                    !re->IsFace())) {
+                    dir = { 0 };
+                }
+            }
+            SS.MarkGroupDirty(g->h);
+            SS.GenerateAll();
+            SS.GW.Invalidate();
+            SS.ScheduleShowTW();
+            break;
+        }
+        case 'S':
+        case 'E': {
+            bool isStart = (link == 'S');
+            LoftEndCondition cond = isStart ? g->loftStartCond : g->loftEndCond;
+            hEntity &dir = isStart ? g->loftStartDir : g->loftEndDir;
+
+            SS.GW.GroupSelection();
+            auto const &gs = SS.GW.gs;
+            hEntity ref = { 0 };
+            if(cond == LoftEndCondition::DIRECTION_VECTOR) {
+                if(gs.n == 1 && gs.constraints == 0) {
+                    if(gs.vectors == 1) {
+                        ref = gs.vector[0];
+                    } else if(gs.anyNormals == 1) {
+                        ref = gs.anyNormal[0];
+                    }
+                }
+                Entity *re = (ref.v != 0) ? SK.entity.FindByIdNoOops(ref) : NULL;
+                Group *eg = re ? SK.group.FindByIdNoOops(re->group) : NULL;
+                if(!re || !eg || eg->order >= g->order) {
+                    Error(_("Select a single line segment, normal, or "
+                            "workplane from an earlier group for direction "
+                            "vector continuity."));
+                    return;
+                }
+            } else if(cond == LoftEndCondition::TANGENT_TO_FACE) {
+                if(gs.n == 1 && gs.constraints == 0 && gs.faces == 1) {
+                    ref = gs.face[0];
+                }
+                Entity *re = (ref.v != 0) ? SK.entity.FindByIdNoOops(ref) : NULL;
+                Group *eg = re ? SK.group.FindByIdNoOops(re->group) : NULL;
+                if(!re || !eg || eg->order >= g->order) {
+                    Error(_("Select a single face from an earlier group for "
+                            "tangent-to-face continuity."));
+                    return;
+                }
+            } else {
+                return;
+            }
+
+            SS.UndoRemember();
+            dir = ref;
+            SS.GW.ClearSelection();
+            SS.MarkGroupDirty(g->h);
+            SS.GenerateAll();
+            SS.GW.Invalidate();
+            SS.ScheduleShowTW();
+            break;
+        }
+        case 'w':
+        case 'W': {
+            bool isStart = (link == 'w');
+            double w = isStart ? g->loftStartWeight : g->loftEndWeight;
+            SS.TW.ShowEditControl(14, ssprintf("%.2f", w));
+            SS.TW.edit.meaning = isStart ? Edit::LOFT_START_WEIGHT
+                                         : Edit::LOFT_END_WEIGHT;
+            SS.TW.edit.group = g->h;
+            break;
+        }
+    }
+}
+
+void TextWindow::ScreenLoftConnectorOp(int link, uint32_t v) {
+    Group *g = SK.group.FindByIdNoOops(SS.TW.shown.group);
+    if(!g || g->type != Group::Type::LOFT) return;
+
+    if(link == 'x') {
+        if(v >= g->loftConnectors.size()) return;
+        SS.UndoRemember();
+        g->loftConnectors.erase(g->loftConnectors.begin() + v);
+        SS.MarkGroupDirty(g->h);
+        SS.GenerateAll();
+        SS.GW.Invalidate();
+        SS.ScheduleShowTW();
+    } else if(link == 'a') {
+        int nSketchSections = 0;
+        for(const LoftSection &sec : g->loftSections) {
+            if(sec.group.v != 0) nSketchSections++;
+        }
+        if(nSketchSections < 2) {
+            Error(_("Add at least two sketch sections before adding match "
+                    "connectors."));
+            return;
+        }
+
+        SS.GW.GroupSelection();
+        auto const &gs = SS.GW.gs;
+        if(gs.constraints != 0 || gs.points != gs.n ||
+           gs.points != nSketchSections) {
+            Error(_("Select exactly %d vertex points (one per sketch section) "
+                    "to add a match connector."), nSketchSections);
+            return;
+        }
+        for(hEntity hp : gs.point) {
+            Entity *pe = SK.entity.FindByIdNoOops(hp);
+            Group *eg = pe ? SK.group.FindByIdNoOops(pe->group) : NULL;
+            if(!pe || !eg || eg->order >= g->order) {
+                Error(_("All connector vertices must belong to groups created "
+                        "before this loft."));
+                return;
+            }
+        }
+
+        SS.UndoRemember();
+        LoftConnector conn;
+        conn.points = gs.point;
+        g->loftConnectors.push_back(conn);
+        SS.GW.ClearSelection();
+        SS.MarkGroupDirty(g->h);
+        SS.GenerateAll();
+        SS.GW.Invalidate();
+        SS.ScheduleShowTW();
+    }
+}
+
+void TextWindow::ScreenLoftGuideOp(int link, uint32_t v) {
+    Group *g = SK.group.FindByIdNoOops(SS.TW.shown.group);
+    if(!g || g->type != Group::Type::LOFT) return;
+
+    if(link == 'x') {
+        if(v >= g->loftGuides.size()) return;
+        SS.UndoRemember();
+        g->loftGuides.erase(g->loftGuides.begin() + v);
+        SS.MarkGroupDirty(g->h);
+        SS.GenerateAll();
+        SS.GW.Invalidate();
+        SS.ScheduleShowTW();
+    } else if(link == 'a') {
+        std::vector<hEntity> curves;
+        bool valid = (SS.GW.selection.n > 0);
+        for(int i = 0; i < SS.GW.selection.n; i++) {
+            const GraphicsWindow::Selection &sel = SS.GW.selection[i];
+            if(sel.constraint.v != 0 || sel.entity.v == 0) {
+                valid = false;
+                break;
+            }
+            Entity *e = SK.entity.FindByIdNoOops(sel.entity);
+            Group *eg = e ? SK.group.FindByIdNoOops(e->group) : NULL;
+            if(!IsLoftCurveEntity(e) || !eg || eg->order >= g->order) {
+                valid = false;
+                break;
+            }
+            curves.push_back(e->h);
+        }
+        if(!valid || curves.empty()) {
+            Error(_("Select one or more curve entities (lines, arcs, circles, "
+                    "or Bezier splines) from earlier groups to add as a guide "
+                    "rail."));
+            return;
+        }
+
+        SS.UndoRemember();
+        LoftGuideRail rail;
+        rail.curves = curves;
+        g->loftGuides.push_back(rail);
+        SS.GW.ClearSelection();
+        SS.MarkGroupDirty(g->h);
+        SS.GenerateAll();
+        SS.GW.Invalidate();
+        SS.ScheduleShowTW();
+    }
+}
+
+void TextWindow::ScreenLoftCenterlineOp(int link, uint32_t v) {
+    Group *g = SK.group.FindByIdNoOops(SS.TW.shown.group);
+    if(!g || g->type != Group::Type::LOFT) return;
+
+    if(link == 's') {
+        std::vector<hEntity> curves;
+        bool valid = (SS.GW.selection.n > 0);
+        for(int i = 0; i < SS.GW.selection.n; i++) {
+            const GraphicsWindow::Selection &sel = SS.GW.selection[i];
+            if(sel.constraint.v != 0 || sel.entity.v == 0) {
+                valid = false;
+                break;
+            }
+            Entity *e = SK.entity.FindByIdNoOops(sel.entity);
+            Group *eg = e ? SK.group.FindByIdNoOops(e->group) : NULL;
+            if(!IsLoftCurveEntity(e) || !eg || eg->order >= g->order) {
+                valid = false;
+                break;
+            }
+            curves.push_back(e->h);
+        }
+        if(!valid || curves.empty()) {
+            Error(_("Select one or more curve entities (lines, arcs, circles, "
+                    "or Bezier splines) from earlier groups to set as the "
+                    "loft centerline."));
+            return;
+        }
+
+        SS.UndoRemember();
+        g->loftCenterline = curves;
+        SS.GW.ClearSelection();
+        SS.MarkGroupDirty(g->h);
+        SS.GenerateAll();
+        SS.GW.Invalidate();
+        SS.ScheduleShowTW();
+    } else if(link == 'x') {
+        if(g->loftCenterline.empty()) return;
+        SS.UndoRemember();
+        g->loftCenterline.clear();
+        SS.MarkGroupDirty(g->h);
+        SS.GenerateAll();
+        SS.GW.Invalidate();
+        SS.ScheduleShowTW();
+    } else if(link == 'n') {
+        SS.TW.ShowEditControl(13, ssprintf("%d", g->loftCenterlineSections));
+        SS.TW.edit.meaning = Edit::LOFT_CENTERLINE_SECTIONS;
+        SS.TW.edit.group = g->h;
+    }
 }
 // Is the name used by another named parameter in this group? Names may
 // repeat those of earlier groups, which they then replace.
@@ -684,6 +1108,152 @@ void TextWindow::ShowGroupInfo() {
             a++;
         }
         if(a == 0) Printf(false, "%Ba   (none)");
+    } else if(g->type == Group::Type::LOFT) {
+        Printf(true, " %Ftloft between sketches%E");
+
+        bool smooth = (g->subtype != Group::Subtype::LOFT_RULED);
+        bool ruled  = (g->subtype == Group::Subtype::LOFT_RULED);
+        Printf(false,
+            "%Ba   %f%Lm%Fd%s smooth%E  "
+                  "%f%LM%Fd%s ruled%E  "
+                  "%f%LC%Fd%s closed%E",
+            &TextWindow::ScreenLoftMode, smooth ? RADIO_TRUE : RADIO_FALSE,
+            &TextWindow::ScreenLoftMode, ruled ? RADIO_TRUE : RADIO_FALSE,
+            &TextWindow::ScreenLoftMode, g->loftClosed ? CHECK_TRUE : CHECK_FALSE);
+
+        Printf(true, " %Ftsections%E");
+        if(g->loftSections.empty()) {
+            Printf(false, "%Ba   (none)");
+        } else {
+            for(size_t i = 0; i < g->loftSections.size(); i++) {
+                const LoftSection &sec = g->loftSections[i];
+                char bg = (i & 1) ? 'd' : 'a';
+                if(sec.group.v != 0) {
+                    Group *sg = SK.group.FindByIdNoOops(sec.group);
+                    std::string label = sg ? sg->DescriptionString()
+                                           : ssprintf("(missing g%03x)", sec.group.v);
+                    Printf(false, "%Bp   %d. %s%s",
+                        bg, (int)(i + 1), label.c_str(),
+                        sec.reverse ? " (rev)" : "");
+                    Printf(false,
+                        "%Bp      %Fl%Lu%D%f[↑]%E %Fl%Ld%D%f[↓]%E "
+                        "%Fl%Ls%D%f[seam: %d ↻]%E %Fl%Lf%D%f[flip]%E "
+                        "%Fl%Lx%D%f[del]%E",
+                        bg,
+                        (uint32_t)i, &TextWindow::ScreenLoftSectionOp,
+                        (uint32_t)i, &TextWindow::ScreenLoftSectionOp,
+                        (uint32_t)i, &TextWindow::ScreenLoftSectionOp, sec.seamShift,
+                        (uint32_t)i, &TextWindow::ScreenLoftSectionOp,
+                        (uint32_t)i, &TextWindow::ScreenLoftSectionOp);
+                } else {
+                    Entity *pe = (sec.point.v != 0)
+                        ? SK.entity.FindByIdNoOops(sec.point) : NULL;
+                    Printf(false, "%Bp   %d. %s",
+                        bg, (int)(i + 1),
+                        pe ? "apex point" : "apex point (missing)");
+                    Printf(false,
+                        "%Bp      %Fl%Lu%D%f[↑]%E %Fl%Ld%D%f[↓]%E "
+                        "%Fl%Lx%D%f[del]%E",
+                        bg,
+                        (uint32_t)i, &TextWindow::ScreenLoftSectionOp,
+                        (uint32_t)i, &TextWindow::ScreenLoftSectionOp,
+                        (uint32_t)i, &TextWindow::ScreenLoftSectionOp);
+                }
+            }
+        }
+        Printf(false, "   %Fl%La%f[+ add selected sketch / point]%E",
+            &TextWindow::ScreenLoftAddSection);
+
+        Printf(true, " %Ftpath%E");
+        Printf(false,
+            "%Ba   %f%D%Lp%Fd%s none%E  "
+                  "%f%D%Lp%Fd%s rails%E  "
+                  "%f%D%Lp%Fd%s centerline%E",
+            &TextWindow::ScreenLoftMode, (uint32_t)LoftPathMode::NONE, (int)'p',
+            g->loftPathMode == LoftPathMode::NONE ? RADIO_TRUE : RADIO_FALSE,
+            &TextWindow::ScreenLoftMode, (uint32_t)LoftPathMode::GUIDE_RAILS, (int)'p',
+            g->loftPathMode == LoftPathMode::GUIDE_RAILS ? RADIO_TRUE : RADIO_FALSE,
+            &TextWindow::ScreenLoftMode, (uint32_t)LoftPathMode::CENTERLINE, (int)'p',
+            g->loftPathMode == LoftPathMode::CENTERLINE ? RADIO_TRUE : RADIO_FALSE);
+
+        if(g->loftPathMode == LoftPathMode::GUIDE_RAILS) {
+            if(g->loftGuides.empty()) {
+                Printf(false, "%Bd   (none)");
+            } else {
+                for(size_t i = 0; i < g->loftGuides.size(); i++) {
+                    int nCurves = (int)g->loftGuides[i].curves.size();
+                    Printf(false, "%Bp   rail #%d (%d curve%s) %Fl%Lx%D%f[del]%E",
+                        (i & 1) ? 'a' : 'd',
+                        (int)(i + 1), nCurves, nCurves == 1 ? "" : "s",
+                        (uint32_t)i, &TextWindow::ScreenLoftGuideOp);
+                }
+            }
+            Printf(false, "   %Fl%La%D%f[+ add selected rail curves]%E",
+                (uint32_t)0, &TextWindow::ScreenLoftGuideOp);
+        } else if(g->loftPathMode == LoftPathMode::CENTERLINE) {
+            int nCurves = (int)g->loftCenterline.size();
+            Printf(false, "%Bd   %d curve%s %Fl%Ls%D%f[set selected]%E %Fl%Lx%D%f[clear]%E",
+                nCurves, nCurves == 1 ? "" : "s",
+                (uint32_t)0, &TextWindow::ScreenLoftCenterlineOp,
+                (uint32_t)0, &TextWindow::ScreenLoftCenterlineOp);
+            if(g->loftCenterlineSections <= 0) {
+                Printf(false, "%Ba   %Ftsections:%E auto %Fl%Ln%D%f[change]%E",
+                    (uint32_t)0, &TextWindow::ScreenLoftCenterlineOp);
+            } else {
+                Printf(false, "%Ba   %Ftsections:%E %d %Fl%Ln%D%f[change]%E",
+                    g->loftCenterlineSections,
+                    (uint32_t)0, &TextWindow::ScreenLoftCenterlineOp);
+            }
+        } else {
+            Printf(true, " %Ftmatch connectors%E");
+            if(g->loftConnectors.empty()) {
+                Printf(false, "%Ba   (none)");
+            } else {
+                for(size_t i = 0; i < g->loftConnectors.size(); i++) {
+                    Printf(false, "%Bp   connector #%d %Fl%Lx%D%f[del]%E",
+                        (i & 1) ? 'd' : 'a',
+                        (int)(i + 1),
+                        (uint32_t)i, &TextWindow::ScreenLoftConnectorOp);
+                }
+            }
+            Printf(false, "   %Fl%La%D%f[+ add selected vertices]%E",
+                (uint32_t)0, &TextWindow::ScreenLoftConnectorOp);
+        }
+
+        if(!g->loftClosed) {
+            Printf(true, " %Ftstart / end continuity%E");
+            auto showEnd = [&](const char *label, LoftEndCondition cond,
+                               hEntity refEnt, double weight,
+                               int cycleLink, int refLink, int weightLink, char bg) {
+                bool needsRef = (cond == LoftEndCondition::DIRECTION_VECTOR);
+                if(needsRef) {
+                    const char *refStatus = (refEnt.v != 0 &&
+                        SK.entity.FindByIdNoOops(refEnt) != NULL) ? "" : " (unset)";
+                    Printf(false, "%Bp   %Ft%s:%E %s%s %Fl%Lp%D%f[cycle]%E %Fl%Lp%D%f[set ref]%E",
+                        bg, label, LoftEndCondName(cond), refStatus,
+                        cycleLink, (uint32_t)0, &TextWindow::ScreenLoftEndCond,
+                        refLink,   (uint32_t)0, &TextWindow::ScreenLoftEndCond);
+                } else {
+                    Printf(false, "%Bp   %Ft%s:%E %s %Fl%Lp%D%f[cycle]%E",
+                        bg, label, LoftEndCondName(cond),
+                        cycleLink, (uint32_t)0, &TextWindow::ScreenLoftEndCond);
+                }
+                if(cond != LoftEndCondition::FREE) {
+                    Printf(false, "%Bp      %Ftweight:%E %@ %Fl%Lp%D%f[change]%E",
+                        bg, weight,
+                        weightLink, (uint32_t)0, &TextWindow::ScreenLoftEndCond);
+                }
+            };
+            showEnd("start", g->loftStartCond, g->loftStartDir, g->loftStartWeight,
+                    's', 'S', 'w', 'a');
+            showEnd("end",   g->loftEndCond,   g->loftEndDir,   g->loftEndWeight,
+                    'e', 'E', 'W', 'd');
+        }
+
+        if(g->loftError.how != LoftError::NONE) {
+            Printf(true, "%Fx %s%E",
+                g->loftError.detail.empty() ? "loft error" : g->loftError.detail.c_str());
+        }
     } else if(g->type == Group::Type::DRAWING_3D) {
         Printf(true, " %Ftsketch in 3d%E");
     } else if(g->type == Group::Type::DRAWING_WORKPLANE) {
@@ -715,7 +1285,7 @@ void TextWindow::ShowGroupInfo() {
 
     if(g->type == Group::Type::EXTRUDE || g->type == Group::Type::LATHE ||
        g->type == Group::Type::REVOLVE || g->type == Group::Type::LINKED ||
-       g->type == Group::Type::HELIX) {
+       g->type == Group::Type::HELIX   || g->type == Group::Type::LOFT) {
         bool un   = (g->meshCombine == Group::CombineAs::UNION);
         bool diff = (g->meshCombine == Group::CombineAs::DIFFERENCE);
         bool intr = (g->meshCombine == Group::CombineAs::INTERSECTION);
@@ -740,7 +1310,8 @@ void TextWindow::ShowGroupInfo() {
             intr ? RADIO_TRUE : RADIO_FALSE);
 
         if(g->type == Group::Type::EXTRUDE || g->type == Group::Type::LATHE ||
-           g->type == Group::Type::REVOLVE || g->type == Group::Type::HELIX) {
+           g->type == Group::Type::REVOLVE || g->type == Group::Type::HELIX ||
+           g->type == Group::Type::LOFT) {
             Printf(false,
                 "%Bd   %Ftcolor   %E%Bz  %Bd (%@, %@, %@) %f%D%Lf%Fl[change]%E",
                 &g->color,
@@ -753,7 +1324,7 @@ void TextWindow::ShowGroupInfo() {
 
         if(g->type == Group::Type::EXTRUDE || g->type == Group::Type::LATHE ||
            g->type == Group::Type::REVOLVE || g->type == Group::Type::LINKED ||
-           g->type == Group::Type::HELIX) {
+           g->type == Group::Type::HELIX   || g->type == Group::Type::LOFT) {
             Printf(false, "   %Fd%f%LP%s  suppress this group's solid model",
                 &TextWindow::ScreenChangeGroupOption,
                 g->suppress ? CHECK_TRUE : CHECK_FALSE);
@@ -1319,6 +1890,45 @@ void TextWindow::EditControlDone(std::string s) {
                     break;
                 }
                 SS.tangentArcRadius = SS.ExprToMm(e);
+            }
+            break;
+
+        case Edit::LOFT_START_WEIGHT:
+        case Edit::LOFT_END_WEIGHT:
+            if(Expr *e = Expr::From(s, /*popUpError=*/true)) {
+                double ev = e->Eval();
+                if(IsReasonable(ev) || ev <= 0.01) {
+                    Error(_("Continuity weight must be greater than 0.01."));
+                } else {
+                    Group *g = SK.group.FindByIdNoOops(edit.group);
+                    if(!g) break;
+                    SS.UndoRemember();
+                    if(edit.meaning == Edit::LOFT_START_WEIGHT) {
+                        g->loftStartWeight = ev;
+                    } else {
+                        g->loftEndWeight = ev;
+                    }
+                    SS.MarkGroupDirty(g->h);
+                    SS.GenerateAll();
+                }
+            }
+            break;
+
+        case Edit::LOFT_CENTERLINE_SECTIONS:
+            if(Expr *e = Expr::From(s, /*popUpError=*/true)) {
+                double ev = e->Eval();
+                if(IsReasonable(ev) || ev < 0.0) {
+                    Error(_("Centerline section count must be 0 (auto) or a positive integer."));
+                } else {
+                    int n = (int)std::floor(ev + 0.5);
+                    if(n < 0) n = 0;
+                    Group *g = SK.group.FindByIdNoOops(edit.group);
+                    if(!g) break;
+                    SS.UndoRemember();
+                    g->loftCenterlineSections = n;
+                    SS.MarkGroupDirty(g->h);
+                    SS.GenerateAll();
+                }
             }
             break;
 

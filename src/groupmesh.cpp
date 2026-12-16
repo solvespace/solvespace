@@ -374,6 +374,8 @@ bool Group::GenerateShellAndMesh(Sketch *sketch) {
             thisShell.MakeFromHelicalRevolutionOf(sbls, pt, axis, color, sketch, this,
                                                   angles, anglef, dists, distf);
         }
+    } else if(type == Type::LOFT) {
+        thisShell.MakeFromLoftOf(sketch, this);
     } else if(type == Type::LINKED) {
         // The imported shell or mesh are copied over, with the appropriate
         // transformation applied. We also must remap the face entities.
@@ -550,6 +552,7 @@ bool Group::IsMeshGroup() {
         case Group::Type::LATHE:
         case Group::Type::REVOLVE:
         case Group::Type::HELIX:
+        case Group::Type::LOFT:
         case Group::Type::ROTATE:
         case Group::Type::TRANSLATE:
             return true;
@@ -736,6 +739,38 @@ void Group::DrawPolyError(Canvas *canvas) {
         }
     } else {
         // The contours will get filled in DrawFilledPaths.
+    }
+}
+
+void Group::DrawLoftOverlays(Canvas *canvas) {
+    if(type != Type::LOFT) return;
+
+    const Camera &camera = canvas->GetCamera();
+
+    if(loftError.how != LoftError::NONE && loftError.hasErrorPoint) {
+        Canvas::Stroke strokeError = Style::Stroke(Style::DRAW_ERROR);
+        strokeError.layer = Canvas::Layer::FRONT;
+        strokeError.width = 1.5f;
+        Canvas::hStroke hcsError = canvas->GetStroke(strokeError);
+        double textHeight = Style::DefaultTextHeight() / camera.scale;
+        canvas->DrawVectorText(loftError.detail, textHeight,
+                               loftError.errorPointAt, camera.projRight, camera.projUp,
+                               hcsError);
+    }
+
+    if(!loftConnectorPreview.empty()) {
+        Canvas::Stroke strokeConn = Style::Stroke(Style::CONSTRAINT);
+        strokeConn.layer = Canvas::Layer::FRONT;
+        strokeConn.stipplePattern = StipplePattern::DASH;
+        strokeConn.width = 1.5f;
+        Canvas::hStroke hcsConn = canvas->GetStroke(strokeConn);
+
+        for(size_t c = 0; c < loftConnectorPreview.size(); c++) {
+            const std::vector<Vector> &pts = loftConnectorPreview[c];
+            for(size_t i = 1; i < pts.size(); i++) {
+                canvas->DrawLine(pts[i - 1], pts[i], hcsConn);
+            }
+        }
     }
 }
 
