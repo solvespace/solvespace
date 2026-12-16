@@ -915,3 +915,278 @@ TEST_CASE(explicit_match_connectors) {
     SS.GenerateAll(SolveSpaceUI::Generate::ALL);
     CHECK_TRUE(SK.GetGroup(gl)->loftError.how == LoftError::CONNECTOR_INVALID);
 }
+
+namespace {
+
+hEntity AddCubic3D(Vector p0, Vector p1, Vector p2, Vector p3, const std::string &name) {
+    if(SS.chordTolCalculated <= 0.0) {
+        SS.chordTolCalculated = 0.05;
+    }
+    SK.RegenerateGroupOrder();
+    Group *last = SK.GetGroup(*SK.groupOrder.Last());
+
+    Group g3d = {};
+    g3d.visible = true;
+    g3d.name = name;
+    g3d.type = Group::Type::DRAWING_3D;
+    g3d.order = last->order + 1;
+    SK.group.AddAndAssignId(&g3d);
+
+    Request rc = {};
+    rc.type = Request::Type::CUBIC;
+    rc.group = g3d.h;
+    rc.workplane = Entity::FREE_IN_3D;
+    SK.request.AddAndAssignId(&rc);
+
+    SK.RegenerateGroupOrder();
+    SS.GW.activeGroup = g3d.h;
+    SS.GenerateAll(SolveSpaceUI::Generate::ALL);
+
+    hEntity hcub = rc.h.entity(0);
+    Entity *ec = SK.GetEntity(hcub);
+    Vector pts[4] = { p0, p1, p2, p3 };
+    for(int i = 0; i < 4; i++) {
+        SK.GetEntity(ec->point[i])->PointForceTo(pts[i]);
+        Constraint c = {};
+        c.group = g3d.h;
+        c.workplane = Entity::FREE_IN_3D;
+        c.type = Constraint::Type::WHERE_DRAGGED;
+        c.ptA = ec->point[i];
+        SK.constraint.AddAndAssignId(&c);
+    }
+
+    SS.GenerateAll(SolveSpaceUI::Generate::ALL);
+    return hcub;
+}
+
+double MinDistToShellCurves(SShell &sh, Vector target) {
+    double best = 1e30;
+    for(const SCurve &sc : sh.curve) {
+        for(const SCurvePt &pt : sc.pts) {
+            double d = pt.p.Minus(target).Magnitude();
+            if(d < best) best = d;
+        }
+        if(sc.isExact && sc.exact.deg >= 1) {
+            double t = 0.0;
+            sc.exact.ClosestPointTo(target, &t, /*mustConverge=*/false);
+            if(t < 0.0) t = 0.0;
+            if(t > 1.0) t = 1.0;
+            double d = sc.exact.PointAt(t).Minus(target).Magnitude();
+            if(d < best) best = d;
+        }
+    }
+    return best;
+}
+
+} // namespace
+
+TEST_CASE(guide_rails_two_and_four_rail_gordon) {
+    // 1. Two-rail bulged loft between two 20x20 squares at z=0 and z=30.
+    //    Rails bow outward in +/-X at mid-height (z=15, x=+/-16).
+    SS.NewFile();
+    hGroup g0 = AddWorkplaneSketch({0, 0, 0},  {1, 0, 0}, {0, 1, 0}, "bot");
+    AddRectInWorkplane(g0, 10.0, 10.0);
+    hGroup g1 = AddWorkplaneSketch({0, 0, 30}, {1, 0, 0}, {0, 1, 0}, "top");
+    AddRectInWorkplane(g1, 10.0, 10.0);
+
+    // Cubic with P0=(10,0,0), P1=(18,0,10), P2=(18,0,20), P3=(10,0,30) has midpoint (16, 0, 15).
+    hEntity railPosX = AddCubic3D({ 10, 0, 0}, { 18, 0, 10}, { 18, 0, 20}, { 10, 0, 30}, "railR");
+    hEntity railNegX = AddCubic3D({-10, 0, 0}, {-18, 0, 10}, {-18, 0, 20}, {-10, 0, 30}, "railL");
+
+    std::vector<hGroup> secs;
+    secs.push_back(g0);
+    secs.push_back(g1);
+    hGroup gl = AddLoftGroup(secs, Group::Subtype::LOFT_SMOOTH);
+
+    Group *loft = SK.GetGroup(gl);
+    loft->loftPathMode = LoftPathMode::GUIDE_RAILS;
+    LoftGuideRail r0 = {}; r0.curves.push_back(railPosX);
+    LoftGuideRail r1 = {}; r1.curves.push_back(railNegX);
+    loft->loftGuides.push_back(r0);
+    loft->loftGuides.push_back(r1);
+    SS.MarkGroupDirty(gl);
+    SS.GenerateAll(SolveSpaceUI::Generate::ALL);
+
+    double vol2Rail = 0.0;
+    size_t fails = helper->failCount;
+    CheckActiveWatertight(helper, &vol2Rail);
+    if(helper->failCount != fails) return;
+
+    // Bulged solid must exceed unguided 20x20x30 = 12000 prism volume.
+    CHECK_TRUE(vol2Rail > 14000.0);
+    // Surface boundary must interpolate both rail midpoints to < 1e-4 mm!
+    loft = SK.GetGroup(gl);
+    CHECK_TRUE(MinDistToShellCurves(loft->thisShell, { 16, 0, 15}) < 1e-4);
+    CHECK_TRUE(MinDistToShellCurves(loft->thisShell, {-16, 0, 15}) < 1e-4);
+
+    // Save / load roundtrip + STEP export of guide-rail loft
+    Platform::Path tmpSlvs = helper->GetAssetPath(__FILE__, "loft_rails_rt.slvs", "out");
+    Platform::Path tmpStep = helper->GetAssetPath(__FILE__, "loft_rails_exp.step", "out");
+    CHECK_TRUE(SS.SaveToFile(tmpSlvs));
+    CHECK_TRUE(SS.LoadFromFile(tmpSlvs));
+    SS.GenerateAll(SolveSpaceUI::Generate::ALL);
+    SS.GW.activeGroup = gl;
+    Group *reloaded = SK.group.FindByIdNoOops(gl);
+    CHECK_TRUE(reloaded != NULL);
+    CHECK_TRUE(reloaded->loftPathMode == LoftPathMode::GUIDE_RAILS);
+    CHECK_TRUE(reloaded->loftGuides.size() == 2);
+    double volRt = 0.0;
+    CheckActiveWatertight(helper, &volRt);
+    CHECK_TRUE(fabs(volRt - vol2Rail) / vol2Rail < 1e-4);
+
+    StepFileWriter step = {};
+    step.ExportSurfacesTo(tmpStep);
+    std::string stepText;
+    CHECK_TRUE(ReadFile(tmpStep, &stepText));
+    CHECK_TRUE(stepText.find("CLOSED_SHELL") != std::string::npos);
+    Platform::RemoveFile(tmpSlvs);
+    Platform::RemoveFile(tmpStep);
+
+    // 2. Four-rail bulged circular vase (r=10 at z=0,24; 4 symmetric bowed rails bulging to r=14.5).
+    SS.NewFile();
+    hGroup c0 = AddWorkplaneSketch({0, 0, 0},  {1, 0, 0}, {0, 1, 0}, "cbot");
+    AddCircleInWorkplane(c0, 10.0);
+    hGroup c1 = AddWorkplaneSketch({0, 0, 24}, {1, 0, 0}, {0, 1, 0}, "ctop");
+    AddCircleInWorkplane(c1, 10.0);
+
+    hEntity cr0 = AddCubic3D({ 10,   0, 0}, { 16,   0, 8}, { 16,   0, 16}, { 10,   0, 24}, "cr0");
+    hEntity cr1 = AddCubic3D({  0,  10, 0}, {  0,  16, 8}, {  0,  16, 16}, {  0,  10, 24}, "cr1");
+    hEntity cr2 = AddCubic3D({-10,   0, 0}, {-16,   0, 8}, {-16,   0, 16}, {-10,   0, 24}, "cr2");
+    hEntity cr3 = AddCubic3D({  0, -10, 0}, {  0, -16, 8}, {  0, -16, 16}, {  0, -10, 24}, "cr3");
+
+    std::vector<hGroup> csecs;
+    csecs.push_back(c0);
+    csecs.push_back(c1);
+    hGroup g4 = AddLoftGroup(csecs, Group::Subtype::LOFT_SMOOTH);
+    Group *lg4 = SK.GetGroup(g4);
+    lg4->loftPathMode = LoftPathMode::GUIDE_RAILS;
+    hEntity crs[4] = { cr0, cr1, cr2, cr3 };
+    for(int i = 0; i < 4; i++) {
+        LoftGuideRail r = {};
+        r.curves.push_back(crs[i]);
+        lg4->loftGuides.push_back(r);
+    }
+    SS.MarkGroupDirty(g4);
+    SS.GenerateAll(SolveSpaceUI::Generate::ALL);
+
+    double vol4Rail = 0.0;
+    fails = helper->failCount;
+    CheckActiveWatertight(helper, &vol4Rail);
+    if(helper->failCount != fails) return;
+
+    double volCyl = PI * 100.0 * 24.0;
+    CHECK_TRUE(vol4Rail > volCyl * 1.3);
+    lg4 = SK.GetGroup(g4);
+    CHECK_TRUE(MinDistToShellCurves(lg4->thisShell, {14.5, 0, 12}) < 1e-4);
+    CHECK_TRUE(MinDistToShellCurves(lg4->thisShell, {0, 14.5, 12}) < 1e-4);
+
+    // 3. Unpierced guide rail produces RAIL_DOES_NOT_PIERCE cleanly without crashing!
+    hEntity badRail = AddLine3D({50, 0, 0}, {50, 0, 24}, "bad_rail");
+    // Move badRail before g4? Create a fresh loft referencing badRail!
+    hGroup gBad = AddLoftGroup(csecs, Group::Subtype::LOFT_SMOOTH);
+    Group *lgBad = SK.GetGroup(gBad);
+    lgBad->loftPathMode = LoftPathMode::GUIDE_RAILS;
+    LoftGuideRail rb = {}; rb.curves.push_back(badRail);
+    lgBad->loftGuides.push_back(rb);
+    SS.MarkGroupDirty(gBad);
+    SS.GenerateAll(SolveSpaceUI::Generate::ALL);
+    CHECK_TRUE(SK.GetGroup(gBad)->loftError.how == LoftError::RAIL_DOES_NOT_PIERCE);
+}
+
+TEST_CASE(guide_rail_single_rail_curved) {
+    SS.NewFile();
+    hGroup g0 = AddWorkplaneSketch({0, 0, 0},  {1, 0, 0}, {0, 1, 0}, "bot");
+    AddRectInWorkplane(g0, 8.0, 8.0);
+    hGroup g1 = AddWorkplaneSketch({0, 0, 24}, {1, 0, 0}, {0, 1, 0}, "top");
+    AddRectInWorkplane(g1, 6.0, 6.0);
+
+    // Single curved cubic rail connecting (+8, 0, 0) to (+6, 0, 24) bowing out to X=+14
+    hEntity rail = AddCubic3D({8, 0, 0}, {16, 0, 8}, {16, 0, 16}, {6, 0, 24}, "single_rail");
+
+    std::vector<hGroup> secs;
+    secs.push_back(g0);
+    secs.push_back(g1);
+    hGroup gl = AddLoftGroup(secs, Group::Subtype::LOFT_SMOOTH);
+    Group *loft = SK.GetGroup(gl);
+    loft->loftPathMode = LoftPathMode::GUIDE_RAILS;
+    LoftGuideRail r = {}; r.curves.push_back(rail);
+    loft->loftGuides.push_back(r);
+    SS.MarkGroupDirty(gl);
+    SS.GenerateAll(SolveSpaceUI::Generate::ALL);
+
+    double vol = 0.0;
+    size_t fails = helper->failCount;
+    CheckActiveWatertight(helper, &vol);
+    if(helper->failCount != fails) return;
+
+    // Exact midpoint of cubic (8,0,0)-(16,0,8)-(16,0,16)-(6,0,24) at t=0.5 is (13.75, 0, 12).
+    loft = SK.GetGroup(gl);
+    CHECK_TRUE(MinDistToShellCurves(loft->thisShell, {13.75, 0, 12}) < 1e-4);
+    CHECK_TRUE(vol > 4000.0 && vol < 6500.0);
+}
+
+TEST_CASE(centerline_3d_s_curve_rmf_and_override) {
+    SS.NewFile();
+    // 3D S-curve centerline with an exact inflection point (curvature == 0) at midpoint (10, 0, 15)!
+    // Start tangent at (0,0,0) is +Z; end tangent at (20,0,30) is +Z.
+    hGroup g0 = AddWorkplaneSketch({ 0, 0,  0}, {1, 0, 0}, {0, 1, 0}, "start_sk");
+    AddRectInWorkplane(g0, 4.0, 2.0);
+    hGroup g1 = AddWorkplaneSketch({20, 0, 30}, {1, 0, 0}, {0, 1, 0}, "end_sk");
+    AddRectInWorkplane(g1, 3.0, 1.5);
+
+    hEntity spine = AddCubic3D({0, 0, 0}, {0, 0, 15}, {20, 0, 15}, {20, 0, 30}, "s_curve");
+
+    std::vector<hGroup> secs;
+    secs.push_back(g0);
+    secs.push_back(g1);
+    hGroup gl = AddLoftGroup(secs, Group::Subtype::LOFT_SMOOTH);
+    Group *loft = SK.GetGroup(gl);
+    loft->loftPathMode = LoftPathMode::CENTERLINE;
+    loft->loftCenterline.push_back(spine);
+    loft->loftCenterlineSections = 0; // Auto adaptive RMF stations
+    SS.MarkGroupDirty(gl);
+    SS.GenerateAll(SolveSpaceUI::Generate::ALL);
+
+    double volAuto = 0.0;
+    size_t fails = helper->failCount;
+    CheckActiveWatertight(helper, &volAuto);
+    if(helper->failCount != fails) return;
+
+    // Cross-sectional area transitions from 8x4=32 to 6x3=18 (avg ~24.7),
+    // spine arc length is ~37.5 mm -> expected volume ~900..960 mm^3 (no pinch/Frenet flip!).
+    CHECK_TRUE(volAuto > 800.0 && volAuto < 1050.0);
+
+    // Check zero Frenet flip: at midpoint (10, 0, 15), the bounding box of the mesh in Y
+    // stays symmetric around +/-1.75 (not collapsed to 0 from a 180-deg twist!).
+    double maxYMid = 0.0;
+    loft = SK.GetGroup(gl);
+    for(const STriangle &tr : loft->displayMesh.l) {
+        Vector pts[3] = { tr.a, tr.b, tr.c };
+        for(int i = 0; i < 3; i++) {
+            if(fabs(pts[i].z - 15.0) < 2.0 && fabs(pts[i].y) > maxYMid) {
+                maxYMid = fabs(pts[i].y);
+            }
+        }
+    }
+    CHECK_TRUE(maxYMid > 1.5 && maxYMid < 2.1);
+
+    // Manual section count override + save/load roundtrip
+    loft->loftCenterlineSections = 12;
+    SS.MarkGroupDirty(gl);
+    SS.GenerateAll(SolveSpaceUI::Generate::ALL);
+    double volManual = 0.0;
+    CheckActiveWatertight(helper, &volManual);
+    CHECK_TRUE(fabs(volManual - volAuto) / volAuto < 0.03);
+
+    Platform::Path tmpSlvs = helper->GetAssetPath(__FILE__, "loft_cline_rt.slvs", "out");
+    CHECK_TRUE(SS.SaveToFile(tmpSlvs));
+    CHECK_TRUE(SS.LoadFromFile(tmpSlvs));
+    SS.GenerateAll(SolveSpaceUI::Generate::ALL);
+    Group *reloaded = SK.group.FindByIdNoOops(gl);
+    CHECK_TRUE(reloaded != NULL);
+    CHECK_TRUE(reloaded->loftPathMode == LoftPathMode::CENTERLINE);
+    CHECK_TRUE(reloaded->loftCenterline.size() == 1);
+    CHECK_TRUE(reloaded->loftCenterlineSections == 12);
+    Platform::RemoveFile(tmpSlvs);
+}
+

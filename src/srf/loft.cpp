@@ -767,26 +767,6 @@ void BuildSkinnedTube(SShell *sh,
     }
 }
 
-//-----------------------------------------------------------------------------
-// Commit 3 default stubs for E4 extension points (replaced by dedicated
-// modules loft_rails.cpp and loft_centerline.cpp in Commit 4).
-//-----------------------------------------------------------------------------
-#ifndef SOLVESPACE_LOFT_HAS_E4
-bool BuildGuidedLoftShell(SShell *sh, Sketch *sketch, Group *group,
-                          const std::vector<StationData> &stations) {
-    (void)sh; (void)sketch; (void)stations;
-    SetLoftError(group, LoftError::RAIL_INVALID_CHAIN, "Guide rails not yet enabled.");
-    return false;
-}
-
-bool BuildCenterlineLoftShell(SShell *sh, Sketch *sketch, Group *group,
-                              const std::vector<StationData> &stations) {
-    (void)sh; (void)sketch; (void)stations;
-    SetLoftError(group, LoftError::CENTERLINE_INVALID, "Centerline path not yet enabled.");
-    return false;
-}
-#endif
-
 } // namespace Loft
 
 //-----------------------------------------------------------------------------
