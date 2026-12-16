@@ -162,7 +162,10 @@ if(ENABLE_GUI OR ENABLE_CLI)
         srf/curve.cpp
         srf/loft.cpp
         srf/loft_align.cpp
+        srf/loft_apex.cpp
         srf/loft_bezier.cpp
+        srf/loft_connectors.cpp
+        srf/loft_continuity.cpp
         srf/merge.cpp
         srf/ratpoly.cpp
         srf/raycast.cpp

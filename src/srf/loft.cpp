@@ -513,12 +513,25 @@ void BuildSkinnedTube(SShell *sh,
     // Optional start apex span (span 0)
     if(hasStartApex) {
         for(size_t s = 0; s < numSegs; s++) {
+            std::vector<Vector> splineTan;
             const std::vector<Vector> *adjT = NULL;
-            if(!useRuled && startTan.clamped && s < startTan.tangents.size()) {
-                adjT = &startTan.tangents[s];
+            double vSpanApex = 1.0;
+            if(!useRuled) {
+                if(K >= 2 && s < derivs.size()) {
+                    int deg = compatChains[0][s].deg;
+                    splineTan.resize(deg + 1);
+                    for(int c = 0; c <= deg; c++) {
+                        splineTan[c] = derivs[s][c][0];
+                    }
+                    adjT = &splineTan;
+                    vSpanApex = (vParams.size() > 1) ? std::max(vParams[1] - vParams[0], 1e-6) : 1.0;
+                } else if(K == 1 && endTan.clamped && s < endTan.tangents.size()) {
+                    adjT = &endTan.tangents[s];
+                    vSpanApex = 1.0;
+                }
             }
             SSurface ss = BuildApexPatch(compatChains[0][s], startApex, /*apexAtStart=*/true,
-                                         !useRuled, adjT, 1.0);
+                                         !useRuled, adjT, vSpanApex);
             ss.color = color;
             // Longitudinal u=0 seam runs from apex to compatChains[0][s].Start()
             SBezier seam = {};
@@ -614,12 +627,27 @@ void BuildSkinnedTube(SShell *sh,
     if(hasEndApex) {
         size_t spIdx = totalSpans - 1;
         for(size_t s = 0; s < numSegs; s++) {
+            std::vector<Vector> splineTan;
             const std::vector<Vector> *adjT = NULL;
-            if(!useRuled && endTan.clamped && s < endTan.tangents.size()) {
-                adjT = &endTan.tangents[s];
+            double vSpanApex = 1.0;
+            if(!useRuled) {
+                if(K >= 2 && s < derivs.size()) {
+                    int deg = compatChains[K - 1][s].deg;
+                    splineTan.resize(deg + 1);
+                    for(int c = 0; c <= deg; c++) {
+                        splineTan[c] = derivs[s][c][K - 1];
+                    }
+                    adjT = &splineTan;
+                    vSpanApex = (vParams.size() >= K)
+                        ? std::max(vParams[K - 1] - vParams[K - 2], 1e-6)
+                        : 1.0;
+                } else if(K == 1 && startTan.clamped && s < startTan.tangents.size()) {
+                    adjT = &startTan.tangents[s];
+                    vSpanApex = 1.0;
+                }
             }
             SSurface ss = BuildApexPatch(compatChains[K - 1][s], endApex, /*apexAtStart=*/false,
-                                         !useRuled, adjT, 1.0);
+                                         !useRuled, adjT, vSpanApex);
             ss.color = color;
             SBezier seam = {};
             seam.deg = ss.degn;
@@ -707,8 +735,15 @@ void BuildSkinnedTube(SShell *sh,
             SCurve sc = {};
             sc.isExact = true;
             sc.exact = seam;
+            bool isApexSpan = (hasStartApex && sp == 0) ||
+                              (hasEndApex && sp == totalSpans - 1);
             double maxDt = 1.0;
-            if(sc.exact.deg > 1) {
+            if(isApexSpan && (!patchIsPlanar[s][sp] || !patchIsPlanar[sPrev][sp])) {
+                // Curved degenerate pole patch: ClosestPointTo(apex) maps the pole
+                // to a single UV corner, so fine seam sampling keeps the UV trim
+                // boundary tight to the pole without shaving the cone/dome tip.
+                maxDt = 0.0625;
+            } else if(sc.exact.deg > 1) {
                 maxDt = 0.125;
             } else if(!patchIsPlanar[s][sp] || !patchIsPlanar[sPrev][sp]) {
                 // Twisted non-planar (1,1) patch: match grid subdivision density.
@@ -733,50 +768,9 @@ void BuildSkinnedTube(SShell *sh,
 }
 
 //-----------------------------------------------------------------------------
-// Commit 2 default stubs for E3/E4 extension points (replaced by dedicated
-// modules loft_continuity.cpp, loft_apex.cpp, loft_connectors.cpp,
-// loft_rails.cpp, and loft_centerline.cpp in Commits 3 & 4).
+// Commit 3 default stubs for E4 extension points (replaced by dedicated
+// modules loft_rails.cpp and loft_centerline.cpp in Commit 4).
 //-----------------------------------------------------------------------------
-#ifndef SOLVESPACE_LOFT_HAS_E3
-EndTangentSpec ComputeEndTangents(Sketch *sketch, Group *group, bool isStart,
-                                  const std::vector<SBezier> &endChain,
-                                  const std::vector<SBezier> &neighborChain,
-                                  Vector planeNormal, Vector loftDir) {
-    (void)sketch; (void)group; (void)isStart;
-    (void)endChain; (void)neighborChain; (void)planeNormal; (void)loftDir;
-    EndTangentSpec spec;
-    spec.clamped = false;
-    return spec;
-}
-
-SSurface BuildApexPatch(const SBezier &seg, Vector apex, bool apexAtStart,
-                        bool smooth, const std::vector<Vector> *adjTan,
-                        double vSpan) {
-    (void)smooth; (void)adjTan; (void)vSpan;
-    SSurface ss = {};
-    ss.degm = seg.deg;
-    ss.degn = 1;
-    for(int i = 0; i <= seg.deg; i++) {
-        if(apexAtStart) {
-            ss.ctrl[i][0] = apex;       ss.weight[i][0] = 1.0;
-            ss.ctrl[i][1] = seg.ctrl[i]; ss.weight[i][1] = seg.weight[i];
-        } else {
-            ss.ctrl[i][0] = seg.ctrl[i]; ss.weight[i][0] = seg.weight[i];
-            ss.ctrl[i][1] = apex;        ss.weight[i][1] = 1.0;
-        }
-    }
-    return ss;
-}
-
-bool PartitionLoopsByConnectors(Sketch *sketch, Group *group,
-                                const std::vector<std::vector<SBezier>> &rawLoops,
-                                std::vector<std::vector<SBezier>> *compatLoops,
-                                std::vector<std::vector<Vector>> *previewChains) {
-    (void)sketch; (void)group; (void)rawLoops; (void)compatLoops; (void)previewChains;
-    return false;
-}
-#endif
-
 #ifndef SOLVESPACE_LOFT_HAS_E4
 bool BuildGuidedLoftShell(SShell *sh, Sketch *sketch, Group *group,
                           const std::vector<StationData> &stations) {
@@ -911,13 +905,23 @@ void SShell::MakeFromLoftOf(Sketch *sketch, Group *group) {
                           sketchStations[K - 2]->outerLoops[oi].centroid)
                     : startDir;
 
-                if(!hasStartApex && K >= 2) {
+                if(!hasStartApex && (K >= 2 || hasEndApex)) {
+                    const std::vector<SBezier> &nbr = (K >= 2) ? chains[1] : chains[0];
                     startTan = ComputeEndTangents(sketch, group, /*isStart=*/true,
-                                                  chains[0], chains[1], startNormal, startDir);
+                                                  chains[0], nbr, startNormal, startDir);
+                    if(group->loftError.how != LoftError::NONE) {
+                        Clear();
+                        return;
+                    }
                 }
-                if(!hasEndApex && K >= 2) {
+                if(!hasEndApex && (K >= 2 || hasStartApex)) {
+                    const std::vector<SBezier> &nbr = (K >= 2) ? chains[K - 2] : chains[0];
                     endTan = ComputeEndTangents(sketch, group, /*isStart=*/false,
-                                                chains[K - 1], chains[K - 2], endNormal, endDir);
+                                                chains[K - 1], nbr, endNormal, endDir);
+                    if(group->loftError.how != LoftError::NONE) {
+                        Clear();
+                        return;
+                    }
                 }
             }
 

@@ -578,3 +578,340 @@ TEST_CASE(loft_roundtrip_undo_prune_and_step) {
     Platform::RemoveFile(tmpSlvs);
     Platform::RemoveFile(tmpStep);
 }
+
+namespace {
+
+hEntity AddDatumPoint3D(Vector pos, const std::string &name) {
+    if(SS.chordTolCalculated <= 0.0) {
+        SS.chordTolCalculated = 0.05;
+    }
+    SK.RegenerateGroupOrder();
+    Group *last = SK.GetGroup(*SK.groupOrder.Last());
+
+    Group g3d = {};
+    g3d.visible = true;
+    g3d.name = name;
+    g3d.type = Group::Type::DRAWING_3D;
+    g3d.order = last->order + 1;
+    SK.group.AddAndAssignId(&g3d);
+
+    Request rp = {};
+    rp.type = Request::Type::DATUM_POINT;
+    rp.group = g3d.h;
+    rp.workplane = Entity::FREE_IN_3D;
+    SK.request.AddAndAssignId(&rp);
+
+    SK.RegenerateGroupOrder();
+    SS.GW.activeGroup = g3d.h;
+    SS.GenerateAll(SolveSpaceUI::Generate::ALL);
+
+    hEntity hpt = rp.h.entity(0);
+    SK.GetEntity(hpt)->PointForceTo(pos);
+
+    Constraint c = {};
+    c.group = g3d.h;
+    c.workplane = Entity::FREE_IN_3D;
+    c.type = Constraint::Type::WHERE_DRAGGED;
+    c.ptA = hpt;
+    SK.constraint.AddAndAssignId(&c);
+
+    SS.GenerateAll(SolveSpaceUI::Generate::ALL);
+    return hpt;
+}
+
+hEntity AddLine3D(Vector p0, Vector p1, const std::string &name) {
+    if(SS.chordTolCalculated <= 0.0) {
+        SS.chordTolCalculated = 0.05;
+    }
+    SK.RegenerateGroupOrder();
+    Group *last = SK.GetGroup(*SK.groupOrder.Last());
+
+    Group g3d = {};
+    g3d.visible = true;
+    g3d.name = name;
+    g3d.type = Group::Type::DRAWING_3D;
+    g3d.order = last->order + 1;
+    SK.group.AddAndAssignId(&g3d);
+
+    Request rl = {};
+    rl.type = Request::Type::LINE_SEGMENT;
+    rl.group = g3d.h;
+    rl.workplane = Entity::FREE_IN_3D;
+    SK.request.AddAndAssignId(&rl);
+
+    SK.RegenerateGroupOrder();
+    SS.GW.activeGroup = g3d.h;
+    SS.GenerateAll(SolveSpaceUI::Generate::ALL);
+
+    hEntity hline = rl.h.entity(0);
+    Entity *el = SK.GetEntity(hline);
+    SK.GetEntity(el->point[0])->PointForceTo(p0);
+    SK.GetEntity(el->point[1])->PointForceTo(p1);
+
+    for(int i = 0; i < 2; i++) {
+        Constraint c = {};
+        c.group = g3d.h;
+        c.workplane = Entity::FREE_IN_3D;
+        c.type = Constraint::Type::WHERE_DRAGGED;
+        c.ptA = el->point[i];
+        SK.constraint.AddAndAssignId(&c);
+    }
+
+    SS.GenerateAll(SolveSpaceUI::Generate::ALL);
+    return hline;
+}
+
+hGroup AddLoftFromSections(const std::vector<LoftSection> &sections,
+                           Group::Subtype subtype,
+                           bool closed = false,
+                           Group::CombineAs comb = Group::CombineAs::UNION) {
+    SK.RegenerateGroupOrder();
+    Group *last = SK.GetGroup(*SK.groupOrder.Last());
+    Group g = {};
+    g.visible = true;
+    g.color = RGBi(100, 100, 100);
+    g.type = Group::Type::LOFT;
+    g.subtype = subtype;
+    g.meshCombine = comb;
+    g.loftClosed = closed;
+    g.loftStartWeight = 1.0;
+    g.loftEndWeight = 1.0;
+    g.order = last->order + 1;
+    g.name = "loft";
+    g.loftSections = sections;
+    SK.group.AddAndAssignId(&g);
+    SK.RegenerateGroupOrder();
+    SS.GW.activeGroup = g.h;
+    SS.GenerateAll(SolveSpaceUI::Generate::ALL);
+    return g.h;
+}
+
+} // namespace
+
+TEST_CASE(apex_pyramid_and_cone) {
+    // 1. Ruled square pyramid: 20x20 base at z=0 -> apex at (0, 0, 15).
+    SS.NewFile();
+    hGroup g0 = AddWorkplaneSketch({0, 0, 0}, {1, 0, 0}, {0, 1, 0}, "base");
+    AddRectInWorkplane(g0, 10.0, 10.0);
+    hEntity apex = AddDatumPoint3D({0, 0, 15}, "apex");
+
+    std::vector<LoftSection> secs;
+    LoftSection s0 = {}; s0.group = g0;
+    LoftSection s1 = {}; s1.point = apex;
+    secs.push_back(s0);
+    secs.push_back(s1);
+    AddLoftFromSections(secs, Group::Subtype::LOFT_RULED);
+
+    double volPyr = 0.0;
+    size_t fails = helper->failCount;
+    CheckActiveWatertight(helper, &volPyr);
+    if(helper->failCount != fails) return;
+    double expectedPyr = (1.0 / 3.0) * 400.0 * 15.0; // 2000.0
+    CHECK_TRUE(fabs(volPyr - expectedPyr) / expectedPyr < 1e-3);
+
+    // 2. Ruled circular cone: r=10 base at z=0 -> apex at (0, 0, 18).
+    SS.NewFile();
+    SS.chordTol = 0.1;
+    hGroup c0 = AddWorkplaneSketch({0, 0, 0}, {1, 0, 0}, {0, 1, 0}, "cbase");
+    AddCircleInWorkplane(c0, 10.0);
+    hEntity cApex = AddDatumPoint3D({0, 0, 18}, "capex");
+
+    std::vector<LoftSection> csecs;
+    LoftSection cs0 = {}; cs0.group = c0;
+    LoftSection cs1 = {}; cs1.point = cApex;
+    csecs.push_back(cs0);
+    csecs.push_back(cs1);
+    AddLoftFromSections(csecs, Group::Subtype::LOFT_RULED);
+
+    double volCone = 0.0;
+    fails = helper->failCount;
+    CheckActiveWatertight(helper, &volCone);
+    if(helper->failCount != fails) return;
+    double expectedCone = (1.0 / 3.0) * PI * 100.0 * 18.0;
+    CHECK_TRUE(fabs(volCone - expectedCone) / expectedCone < 0.01);
+    SS.chordTol = 0.5;
+
+    // 3. Apex at start (point -> square sketch)
+    SS.NewFile();
+    hEntity sApex = AddDatumPoint3D({0, 0, 0}, "sapex");
+    hGroup gTop = AddWorkplaneSketch({0, 0, 12}, {1, 0, 0}, {0, 1, 0}, "top");
+    AddRectInWorkplane(gTop, 6.0, 6.0);
+
+    std::vector<LoftSection> rsecs;
+    LoftSection rs0 = {}; rs0.point = sApex;
+    LoftSection rs1 = {}; rs1.group = gTop;
+    rsecs.push_back(rs0);
+    rsecs.push_back(rs1);
+    AddLoftFromSections(rsecs, Group::Subtype::LOFT_RULED);
+
+    double volRev = 0.0;
+    fails = helper->failCount;
+    CheckActiveWatertight(helper, &volRev);
+    if(helper->failCount != fails) return;
+    double expectedRev = (1.0 / 3.0) * 144.0 * 12.0;
+    CHECK_TRUE(fabs(volRev - expectedRev) / expectedRev < 1e-3);
+}
+
+TEST_CASE(smooth_dome_and_continuity_conditions) {
+    // 1. Smooth dome: circle r=10 at z=0 -> apex (0,0,10) with NORMAL_TO_PROFILE
+    SS.NewFile();
+    hGroup c0 = AddWorkplaneSketch({0, 0, 0}, {1, 0, 0}, {0, 1, 0}, "dome_base");
+    AddCircleInWorkplane(c0, 10.0);
+    hEntity dApex = AddDatumPoint3D({0, 0, 10}, "dome_apex");
+
+    std::vector<LoftSection> dsecs;
+    LoftSection ds0 = {}; ds0.group = c0;
+    LoftSection ds1 = {}; ds1.point = dApex;
+    dsecs.push_back(ds0);
+    dsecs.push_back(ds1);
+    hGroup gDome = AddLoftFromSections(dsecs, Group::Subtype::LOFT_SMOOTH);
+    Group *gd = SK.GetGroup(gDome);
+    gd->loftStartCond = LoftEndCondition::NORMAL_TO_PROFILE;
+    gd->loftStartWeight = 1.65;
+    SS.MarkGroupDirty(gDome);
+    SS.GenerateAll(SolveSpaceUI::Generate::ALL);
+
+    double volDome = 0.0;
+    size_t fails = helper->failCount;
+    CheckActiveWatertight(helper, &volDome);
+    if(helper->failCount != fails) return;
+
+    // Volume must exceed cone (1/3 pi R^3) and approximate hemisphere (2/3 pi R^3).
+    double vCone = (1.0 / 3.0) * PI * 1000.0;
+    CHECK_TRUE(volDome > vCone * 1.4);
+
+    // Side surface tangent at v=0 must be purely vertical (+Z).
+    const SSurface &domeSide = SK.GetGroup(gDome)->thisShell.surface[0];
+    Vector tu, tv;
+    domeSide.TangentsAt(0.5, 0.0, &tu, &tv);
+    CHECK_TRUE(tv.WithMagnitude(1.0).Dot({0, 0, 1}) > 0.9999);
+
+    // 2. G1 TANGENT_TO_FACE off an extruded cylinder (z=-10..0, r=10)
+    //    lofted smoothly to r=5 at z=15.
+    SS.NewFile();
+    hGroup gBase = AddWorkplaneSketch({0, 0, -10}, {1, 0, 0}, {0, 1, 0}, "cyl_sk");
+    AddCircleInWorkplane(gBase, 10.0);
+
+    Group *last = SK.GetGroup(*SK.groupOrder.Last());
+    Group gext = {};
+    gext.visible = true;
+    gext.color = RGBi(100, 100, 100);
+    gext.scale = 1.0;
+    gext.type = Group::Type::EXTRUDE;
+    gext.subtype = Group::Subtype::ONE_SIDED;
+    gext.meshCombine = Group::CombineAs::UNION;
+    gext.opA = gBase;
+    gext.predef.entityB = gBase.entity(0);
+    gext.order = last->order + 1;
+    gext.name = "cyl";
+    SK.group.AddAndAssignId(&gext);
+    SK.RegenerateGroupOrder();
+    SS.GW.activeGroup = gext.h;
+    SS.GenerateAll(SolveSpaceUI::Generate::ALL);
+    SK.GetGroup(gext.h)->ExtrusionForceVectorTo({0, 0, 5.0}); // ONE_SIDED extrudes 2*v = 10 -> z=0
+    SS.MarkGroupDirty(gext.h);
+    SS.GenerateAll(SolveSpaceUI::Generate::ALL);
+
+    hGroup gJoin = AddWorkplaneSketch({0, 0, 0}, {1, 0, 0}, {0, 1, 0}, "join_sk");
+    AddCircleInWorkplane(gJoin, 10.0);
+    hGroup gTop = AddWorkplaneSketch({0, 0, 15}, {1, 0, 0}, {0, 1, 0}, "top_sk");
+    AddCircleInWorkplane(gTop, 5.0);
+    hEntity dirLine = AddLine3D({0, 0, 0}, {4, 0, 10}, "dir_line");
+
+    std::vector<LoftSection> tsecs;
+    LoftSection ts0 = {}; ts0.group = gJoin;
+    LoftSection ts1 = {}; ts1.group = gTop;
+    tsecs.push_back(ts0);
+    tsecs.push_back(ts1);
+    hGroup gG1 = AddLoftFromSections(tsecs, Group::Subtype::LOFT_SMOOTH, false,
+                                     Group::CombineAs::UNION);
+    Group *gg1 = SK.GetGroup(gG1);
+    gg1->loftStartCond = LoftEndCondition::TANGENT_TO_FACE;
+    gg1->loftStartWeight = 1.0;
+    SS.MarkGroupDirty(gG1);
+    SS.GenerateAll(SolveSpaceUI::Generate::ALL);
+
+    double volG1 = 0.0;
+    fails = helper->failCount;
+    CheckActiveWatertight(helper, &volG1);
+    if(helper->failCount != fails) return;
+
+    // Verify G1 continuity (< 0.1 deg) across z=0 join: loft side normal at v=0
+    // must be purely radial (perpendicular to Z axis, |n.z| < sin(0.1 deg) = 0.001745).
+    const SSurface &loftSide = SK.GetGroup(gG1)->thisShell.surface[0];
+    Vector nJoin = loftSide.NormalAt(0.5, 0.0).WithMagnitude(1.0);
+    CHECK_TRUE(fabs(nJoin.z) < 0.0017);
+
+    // 3. DIRECTION_VECTOR with a tilted 3D line segment
+    gg1 = SK.GetGroup(gG1);
+    gg1->loftStartCond = LoftEndCondition::DIRECTION_VECTOR;
+    gg1->loftStartDir = dirLine;
+    gg1->loftStartWeight = 1.2;
+    SS.MarkGroupDirty(gG1);
+    SS.GenerateAll(SolveSpaceUI::Generate::ALL);
+    CHECK_TRUE(SK.GetGroup(gG1)->loftError.how == LoftError::NONE);
+    const SSurface &dirSide = SK.GetGroup(gG1)->thisShell.surface[0];
+    dirSide.TangentsAt(0.5, 0.0, &tu, &tv);
+    Vector expectedDir = Vector::From(4, 0, 10).WithMagnitude(1.0);
+    CHECK_TRUE(tv.WithMagnitude(1.0).Dot(expectedDir) > 0.9999);
+}
+
+TEST_CASE(explicit_match_connectors) {
+    SS.NewFile();
+    hGroup g0 = AddWorkplaneSketch({0, 0, 0},  {1, 0, 0}, {0, 1, 0}, "bot");
+    std::vector<hEntity> v0 = AddRectInWorkplane(g0, 10.0, 10.0);
+    hGroup g1 = AddWorkplaneSketch({0, 0, 20}, {1, 0, 0}, {0, 1, 0}, "top");
+    std::vector<hEntity> v1 = AddRectInWorkplane(g1, 10.0, 10.0);
+
+    std::vector<hGroup> secs;
+    secs.push_back(g0);
+    secs.push_back(g1);
+    hGroup gl = AddLoftGroup(secs, Group::Subtype::LOFT_RULED);
+
+    // Twist by 90 degrees via 2 explicit match connectors: v0[0]->v1[1] and v0[2]->v1[3].
+    Group *loft = SK.GetGroup(gl);
+    LoftConnector c0 = {};
+    c0.points.push_back(v0[0]);
+    c0.points.push_back(v1[1]);
+    LoftConnector c1 = {};
+    c1.points.push_back(v0[2]);
+    c1.points.push_back(v1[3]);
+    loft->loftConnectors.push_back(c0);
+    loft->loftConnectors.push_back(c1);
+    SS.MarkGroupDirty(gl);
+    SS.GenerateAll(SolveSpaceUI::Generate::ALL);
+
+    double volTwisted = 0.0;
+    size_t fails = helper->failCount;
+    CheckActiveWatertight(helper, &volTwisted);
+    if(helper->failCount != fails) return;
+
+    loft = SK.GetGroup(gl);
+    CHECK_TRUE(loft->loftConnectorPreview.size() == 2);
+    CHECK_TRUE(loft->loftConnectorPreview[0].size() == 2);
+    // 90-degree twisted square prism has smaller volume than untwisted cube (8000).
+    CHECK_TRUE(volTwisted > 4000.0 && volTwisted < 7600.0);
+
+    // Save/load roundtrip preserves connectors, weights, and end conditions.
+    Platform::Path tmpSlvs = helper->GetAssetPath(__FILE__, "loft_e3_roundtrip.slvs", "out");
+    loft->loftStartCond = LoftEndCondition::NORMAL_TO_PROFILE;
+    loft->loftStartWeight = 1.35;
+    CHECK_TRUE(SS.SaveToFile(tmpSlvs));
+    CHECK_TRUE(SS.LoadFromFile(tmpSlvs));
+    SS.GenerateAll(SolveSpaceUI::Generate::ALL);
+    Group *reloaded = SK.group.FindByIdNoOops(gl);
+    CHECK_TRUE(reloaded != NULL);
+    CHECK_TRUE(reloaded->loftConnectors.size() == 2);
+    CHECK_TRUE(reloaded->loftStartCond == LoftEndCondition::NORMAL_TO_PROFILE);
+    CHECK_TRUE(fabs(reloaded->loftStartWeight - 1.35) < 1e-6);
+    Platform::RemoveFile(tmpSlvs);
+
+    // Crossing connectors (3 connectors out of cyclic order) must error cleanly!
+    LoftConnector c2 = {};
+    c2.points.push_back(v0[1]);
+    c2.points.push_back(v1[0]); // crosses c0 (v0[0]->v1[1]) and c1 (v0[2]->v1[3])!
+    reloaded->loftConnectors.push_back(c2);
+    SS.MarkGroupDirty(gl);
+    SS.GenerateAll(SolveSpaceUI::Generate::ALL);
+    CHECK_TRUE(SK.GetGroup(gl)->loftError.how == LoftError::CONNECTOR_INVALID);
+}
