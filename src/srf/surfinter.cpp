@@ -404,12 +404,12 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
     bool isExtdt = this->IsExtrusion(&oft, &alongt),
          isExtdb =    b->IsExtrusion(&ofb, &alongb);
 
-    if(degm == 1 && degn == 1 && b->degm == 1 && b->degn == 1) {
-        // Line-line intersection; it's a plane or nothing.
-        Vector na = NormalAt(0, 0).WithMagnitude(1),
-               nb = b->NormalAt(0, 0).WithMagnitude(1);
-        double da = na.Dot(PointAt(0, 0)),
-               db = nb.Dot(b->PointAt(0, 0));
+    if(IsPlanar() && b->IsPlanar()) {
+        // Plane-plane intersection; it's a line or nothing.
+        Vector na = NormalAt(0.5, 0.5).WithMagnitude(1),
+               nb = b->NormalAt(0.5, 0.5).WithMagnitude(1);
+        double da = na.Dot(PointAt(0.5, 0.5)),
+               db = nb.Dot(b->PointAt(0.5, 0.5));
 
         Vector dl = na.Cross(nb);
         if(dl.Magnitude() < LENGTH_EPS) return; // parallel planes
@@ -470,13 +470,13 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
                                            p.Plus(dl.ScaledBy(tmax)));
             AddExactIntersectionCurve(&bezier, b, agnstA, agnstB, into);
         }
-    } else if((degm == 1 && degn == 1 && isExtdb) ||
-              (b->degm == 1 && b->degn == 1 && isExtdt))
+    } else if((IsPlanar() && isExtdb) ||
+              (b->IsPlanar() && isExtdt))
     {
         // The intersection between a plane and a surface of extrusion
         SSurface *splane, *sext;
         SShell *shext;
-        if(degm == 1 && degn == 1) {
+        if(IsPlanar()) {
             splane = this;
             sext = b;
             shext = agnstB;
@@ -486,8 +486,8 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
             shext = agnstA;
         }
 
-        Vector n = splane->NormalAt(0, 0).WithMagnitude(1), along;
-        double d = n.Dot(splane->PointAt(0, 0));
+        Vector n = splane->NormalAt(0.5, 0.5).WithMagnitude(1), along;
+        double d = n.Dot(splane->PointAt(0.5, 0.5));
         SBezier bezier;
         (void)sext->IsExtrusion(&bezier, &along);
 
@@ -636,7 +636,7 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
         inters.Clear();
         lv.Clear();
     } else {
-        if((degm == 1 && degn == 1) || (b->degm == 1 && b->degn == 1)) {
+        if(IsPlanar() || b->IsPlanar()) {
             // we should only be here if just one surface is a plane because the
             // plane-plane case was already handled above. Need to check the other
             // nonplanar surface for trim curves that lie in the plane and are not
@@ -645,7 +645,7 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
             // This also seems necessary to merge some coincident surfaces.
             SSurface *splane, *sext;
             SShell *shext;
-            if(degm == 1 && degn == 1) { // this and other checks assume coplanar ctrl pts.
+            if(IsPlanar()) {
                 splane = this;
                 sext = b;
                 shext = agnstB;
@@ -806,16 +806,16 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
 // Currently handles planes only.
 //-----------------------------------------------------------------------------
 bool SSurface::CoincidentWith(SSurface *ss, bool sameNormal) const {
-    if(degm != 1 || degn != 1) return false;
-    if(ss->degm != 1 || ss->degn != 1) return false;
+    if(!IsPlanar()) return false;
+    if(!ss->IsPlanar()) return false;
 
-    Vector p = ctrl[0][0];
-    Vector n = NormalAt(0, 0).WithMagnitude(1);
+    Vector p = PointAt(0.5, 0.5);
+    Vector n = NormalAt(0.5, 0.5).WithMagnitude(1);
     double d = n.Dot(p);
 
     if(!ss->CoincidentWithPlane(n, d)) return false;
 
-    Vector n2 = ss->NormalAt(0, 0);
+    Vector n2 = ss->NormalAt(0.5, 0.5);
     if(sameNormal) {
         if(n2.Dot(n) < 0) return false;
     } else {
@@ -826,7 +826,7 @@ bool SSurface::CoincidentWith(SSurface *ss, bool sameNormal) const {
 }
 
 bool SSurface::CoincidentWithPlane(Vector n, double d) const {
-    if(degm != 1 || degn != 1) return false;
+    if(!IsPlanar()) return false;
     if(fabs(n.Dot(ctrl[0][0]) - d) > LENGTH_EPS) return false;
     if(fabs(n.Dot(ctrl[0][1]) - d) > LENGTH_EPS) return false;
     if(fabs(n.Dot(ctrl[1][0]) - d) > LENGTH_EPS) return false;
@@ -839,11 +839,11 @@ bool SSurface::CoincidentWithPlane(Vector n, double d) const {
 // Does a planar surface contain a curve? Does the curve lie completely in plane?
 //-----------------------------------------------------------------------------
 bool SSurface::ContainsPlaneCurve(SCurve *sc) const {
-    if(degm != 1 || degn != 1) return false;
+    if(!IsPlanar()) return false;
     if(!sc->isExact) return false; // we don't handle those (yet?)
-    
-    Vector p = ctrl[0][0];
-    Vector n = NormalAt(0, 0).WithMagnitude(1);
+
+    Vector p = PointAt(0.5, 0.5);
+    Vector n = NormalAt(0.5, 0.5).WithMagnitude(1);
     double d = n.Dot(p);
 
     // check all control points on the curve
