@@ -747,6 +747,7 @@ void GraphicsWindow::Draw(Canvas *canvas) {
     if(SS.checkClosedContour) {
         SK.GetGroup(activeGroup)->DrawPolyError(canvas);
     }
+    SK.GetGroup(activeGroup)->DrawLoftOverlays(canvas);
 
     // Draw the constraints
     for(Constraint &c : SK.constraint) {

@@ -519,15 +519,9 @@ void SSurface::TriangulateInto(SShell *shell, SMesh *sm) {
     if(el.AssemblePolygon(&poly, NULL, /*keepDir=*/true)) {
         SplitContoursAtRepeatedVertices(&poly);
         int i, start = sm->l.n;
-        if(degm == 1 && degn == 1) {
-            // A surface with curvature along one direction only; so
-            // choose the triangulation with chords that lie as much
-            // as possible within the surface. And since the trim curves
-            // have been pwl'd to within the desired chord tol, that will
-            // produce a surface good to within roughly that tol.
-            //
-            // If this is just a plane (degree (1, 1)) then the triangulation
-            // code will notice that, and not bother checking chord tols.
+        if(IsPlanar()) {
+            // A flat planar surface; ear-clipping in UV space suffices without
+            // needing an interior triangulation grid.
             poly.UvTriangulateInto(sm, this);
         } else {
             // A surface with compound curvature. So we must overlay a

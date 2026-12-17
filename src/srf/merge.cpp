@@ -23,7 +23,7 @@ void SShell::MergeCoincidentSurfaces() {
             continue;
         // And for now we handle only coincident planes, so no sense wasting
         // time on other surfaces.
-        if(si->degm != 1 || si->degn != 1) continue;
+        if(!si->IsPlanar()) continue;
 
         SEdgeList sel = {};
         si->MakeEdgesInto(this, &sel, SSurface::MakeAs::XYZ);

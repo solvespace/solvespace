@@ -403,7 +403,7 @@ void SContour::UvTriangulateInto(SMesh *m, SSurface *srf) {
     l.RemoveTagged();
 
     // Handle simple triangle fans all at once. This pass is optional.
-    if(srf->degm == 1 && srf->degn == 1) {
+    if(srf->IsPlanar()) {
         l.ClearTags();
         int j=0;
         int pstart = 0;
@@ -481,7 +481,7 @@ void SContour::UvTriangulateInto(SMesh *m, SSurface *srf) {
                 (l[ear]).ear = IsEar(ear, scaledEps) ? EarType::EAR : EarType::NOT_EAR;
             }
             if(l[ear].ear == EarType::EAR) {
-                if(srf->degm == 1 && srf->degn == 1) {
+                if(srf->IsPlanar()) {
                     // This is a plane; any ear is a good ear.
                     bestEar = ear;
                     break;
@@ -571,8 +571,8 @@ void SSurface::MakeTriangulationGridInto(List<double> *l, double vs, double vf,
         // 0.999 is about 2.5 degrees of twist over the middle 1/3 V-span.
         // we don't check at the ends because the derivative may not be valid there.
         double twist = 1.0;
-        if (degm == 1) twist = NormalAtMaybeSwapped(u, vm1, swapped).Dot(
-                               NormalAtMaybeSwapped(u, vm2, swapped) );
+        if(degm == 1 || degn == 1) twist = NormalAtMaybeSwapped(u, vm1, swapped).Dot(
+                                           NormalAtMaybeSwapped(u, vm2, swapped));
         if (twist < worst_twist) worst_twist = twist;
 
         worst = max(worst, pm1.DistanceToLine(ps, pf.Minus(ps)));
