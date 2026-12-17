@@ -1008,6 +1008,61 @@ void TextWindow::ContextLost() {
     canvas = NULL;
 }
 
+// Underline the link that the character at row r, column c belongs to.
+void TextWindow::DrawLinkUnderline(UiCanvas *uiCanvas, int r, int c, int y) {
+    int cs = c, cf = c;
+    while(cs >= 0 && meta[r][cs].link &&
+                     meta[r][cs].f    == meta[r][c].f &&
+                     meta[r][cs].data == meta[r][c].data)
+    {
+        cs--;
+    }
+    cs++;
+
+    while(          meta[r][cf].link &&
+                    meta[r][cf].f    == meta[r][c].f &&
+                    meta[r][cf].data == meta[r][c].data)
+    {
+        cf++;
+    }
+
+    // But don't underline checkboxes or radio buttons
+    while(((text[r][cs] >= 0xe000 && text[r][cs] <= 0xefff) ||
+            text[r][cs] == ' ') &&
+          cs < cf)
+    {
+        cs++;
+    }
+
+    // Always use the color of the rightmost character
+    // in the link, so that underline is consistent color
+    int fg = meta[r][cf-1].fg;
+    RgbaColor fgRgb = RgbaColor::FromFloat(fgColorTable[fg*3+0],
+                                           fgColorTable[fg*3+1],
+                                           fgColorTable[fg*3+2]);
+    int yp = y + CHAR_HEIGHT;
+    uiCanvas->DrawLine(LEFT_MARGIN + cs*CHAR_WIDTH_, yp,
+                       LEFT_MARGIN + cf*CHAR_WIDTH_, yp,
+                       fgRgb);
+}
+
+// The group of the entity hovered in the graphics window, if the list of
+// groups is shown; otherwise none.
+hGroup TextWindow::GroupOfGraphicsHover() {
+    hGroup none = {};
+    hEntity he = SS.GW.hover.entity;
+    if(!he.v || shown.screen != Screen::LIST_OF_GROUPS) return none;
+
+    // Make sure this test agrees with test to determine which screen is drawn
+    SS.GW.GroupSelection();
+    auto const &gs = SS.GW.gs;
+    if(SS.GW.pending.description || gs.n != 0 || gs.constraints != 0) return none;
+
+    Entity *e = SK.entity.FindByIdNoOops(he);
+    if(!e) return none;
+    return e->group;
+}
+
 void TextWindow::Paint() {
     // When the program exits, window is released before a docked text window's
     // widget is destroyed with the main window, which can still send it events.
@@ -1043,6 +1098,8 @@ void TextWindow::Paint() {
     UiCanvas uiCanvas = {};
     uiCanvas.canvas = canvas;
     uiCanvas.flip = true;
+
+    graphicsHoverGroup = GroupOfGraphicsHover();
 
     int r, c, a;
     for(a = 0; a < 2; a++) {
@@ -1091,40 +1148,18 @@ void TextWindow::Paint() {
                     if(meta[r][c].link && meta[r][c].link != 'n' &&
                         (r == hoveredRow && c == hoveredCol))
                     {
-                        int cs = c, cf = c;
-                        while(cs >= 0 && meta[r][cs].link &&
-                                         meta[r][cs].f    == meta[r][c].f &&
-                                         meta[r][cs].data == meta[r][c].data)
-                        {
-                            cs--;
-                        }
-                        cs++;
-
-                        while(          meta[r][cf].link &&
-                                        meta[r][cf].f    == meta[r][c].f &&
-                                        meta[r][cf].data == meta[r][c].data)
-                        {
-                            cf++;
-                        }
-
-                        // But don't underline checkboxes or radio buttons
-                        while(((text[r][cs] >= 0xe000 && text[r][cs] <= 0xefff) ||
-                                text[r][cs] == ' ') &&
-                              cs < cf)
-                        {
-                            cs++;
-                        }
-
-                        // Always use the color of the rightmost character
-                        // in the link, so that underline is consistent color
-                        fg = meta[r][cf-1].fg;
-                        fgRgb = RgbaColor::FromFloat(fgColorTable[fg*3+0],
-                                                     fgColorTable[fg*3+1],
-                                                     fgColorTable[fg*3+2]);
-                        int yp = y + CHAR_HEIGHT;
-                        uiCanvas.DrawLine(LEFT_MARGIN + cs*CHAR_WIDTH_, yp,
-                                          LEFT_MARGIN + cf*CHAR_WIDTH_, yp,
-                                          fgRgb);
+                        DrawLinkUnderline(&uiCanvas, r, c, y);
+                    }
+                    // And the same for the name of the group whose entity is
+                    // hovered in the graphics window, once, at its first
+                    // character.
+                    if(graphicsHoverGroup.v && meta[r][c].link &&
+                        meta[r][c].f == &TextWindow::ScreenSelectGroup &&
+                        meta[r][c].data == graphicsHoverGroup.v &&
+                        (c == 0 || meta[r][c-1].f != meta[r][c].f ||
+                                   meta[r][c-1].data != meta[r][c].data))
+                    {
+                        DrawLinkUnderline(&uiCanvas, r, c, y);
                     }
                 }
             }

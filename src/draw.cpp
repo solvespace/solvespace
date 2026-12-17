@@ -803,6 +803,11 @@ void GraphicsWindow::Draw(Canvas *canvas) {
             e.Draw(Entity::DrawAs::HOVERED, canvas);
         }
     }
+    // The list of groups underlines the name of the hovered entity's group, so
+    // repaint it when that changes.
+    if(SS.TW.window && SS.TW.GroupOfGraphicsHover() != SS.TW.graphicsHoverGroup) {
+        SS.TW.window->Invalidate();
+    }
     SK.GetGroup(activeGroup)->DrawMesh(Group::DrawMeshAs::HOVERED, canvas);
 
     // And finally draw the selection, same mechanism.

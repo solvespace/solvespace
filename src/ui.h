@@ -256,6 +256,11 @@ public:
         int             tooltip;
     }       meta[MAX_ROWS][MAX_COLS];
     int hoveredRow, hoveredCol;
+    // The group of the entity hovered in the graphics window, as of the last
+    // paint; its name is underlined in the list of groups.
+    hGroup graphicsHoverGroup;
+    hGroup GroupOfGraphicsHover();
+    void DrawLinkUnderline(UiCanvas *uiCanvas, int r, int c, int y);
 
     int top[MAX_ROWS]; // in half-line units, or -1 for unused
     int rows;
