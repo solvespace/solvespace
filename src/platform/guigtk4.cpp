@@ -291,6 +291,8 @@ public:
     Glib::RefPtr<Gio::SimpleAction>  action;
     std::string                      actionName;
     Indicator                        indicator = Indicator::NONE;
+    // The group of the menu that holds this item, where its action is registered.
+    Glib::RefPtr<Gio::SimpleActionGroup> actionGroup;
 
     MenuItemImplGtk4() {
         actionName = MakeActionName();
@@ -340,6 +342,11 @@ public:
                     onTrigger();
                 }
             });
+            // The item was added to a menu before its indicator was set, so replace
+            // the stateless action registered there; otherwise no check mark is drawn.
+            if(actionGroup) {
+                actionGroup->add_action(action);
+            }
         }
     }
 
@@ -383,6 +390,7 @@ public:
         menuItems.push_back(menuItem);
 
         menuItem->onTrigger = onTrigger;
+        menuItem->actionGroup = actionGroup;
         actionGroup->add_action(menuItem->action);
 
         std::string menuLabel = mnemonics ? PrepareMnemonics(label) : label;
