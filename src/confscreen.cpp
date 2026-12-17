@@ -127,6 +127,10 @@ void TextWindow::ScreenChangeAutomaticLineConstraints(int link, uint32_t v) {
     SS.GW.Invalidate();
 }
 
+void TextWindow::ScreenChangeSaveSolid(int link, uint32_t v) {
+    SS.saveSolid = !SS.saveSolid;
+}
+
 void TextWindow::ScreenChangeShadedTriangles(int link, uint32_t v) {
     SS.exportShadedTriangles = !SS.exportShadedTriangles;
     SS.GW.Invalidate();
@@ -365,6 +369,9 @@ void TextWindow::ShowConfiguration() {
         SS.arcDimDefaultDiameter ? CHECK_TRUE : CHECK_FALSE);
     Printf(false, "  %Fd%f%Ll%s  display the full path in the title bar%E",
            &ScreenChangeShowFullFilePath, SS.showFullFilePath ? CHECK_TRUE : CHECK_FALSE);
+    Printf(false, "  %Fd%f%Ll%s  save solid in files, for linking in older versions%E",
+        &ScreenChangeSaveSolid,
+        SS.saveSolid ? CHECK_TRUE : CHECK_FALSE);
     Printf(false, "");
     Printf(false, "%Ft autosave interval (in minutes)%E");
     Printf(false, "%Ba   %d %Fl%Ll%f[change]%E",

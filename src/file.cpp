@@ -351,6 +351,14 @@ bool SolveSpaceUI::SaveToFile(const Platform::Path &filename) {
         }
     }
 
+    // The mesh or shell of the last group is regenerated when a file is
+    // opened or linked, so it is saved only if asked, for older versions,
+    // which link a file by reading it.
+    if(!saveSolid) {
+        fclose(fh);
+        return true;
+    }
+
     // A group will have either a mesh or a shell, but not both; but the code
     // to print either of those just does nothing if the mesh/shell is empty.
 

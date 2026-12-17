@@ -128,11 +128,19 @@ static std::string PrepareSavefile(std::string data) {
             }
         }
 
+        // The mesh or shell is saved only if asked, so compare without it.
+        std::string line = data.substr(lineBegin, nextLineBegin - lineBegin);
+        if(line == "AddSurface\n" || line == "AddCurve\n") {
+            data.erase(lineBegin, nextLineBegin - lineBegin);
+            nextLineBegin = lineBegin;
+        }
+
         size_t spPos = data.find(' ', lineBegin);
         if(spPos < nextLineBegin) {
             std::string cmd = data.substr(lineBegin, spPos - lineBegin);
             if(!cmd.empty()) {
-                if(cmd == "Surface" || cmd == "SCtrl" || cmd == "TrimBy" ||
+                if(cmd == "Triangle" ||
+                   cmd == "Surface" || cmd == "SCtrl" || cmd == "TrimBy" ||
                    cmd == "Curve"   || cmd == "CCtrl" || cmd == "CurvePt") {
                     data.erase(lineBegin, nextLineBegin - lineBegin);
                     nextLineBegin = lineBegin;

@@ -93,6 +93,8 @@ void SolveSpaceUI::Init() {
     checkClosedContour = settings->ThawBool("CheckClosedContour", true);
     // Enable automatic constrains for lines
     automaticLineConstraints = settings->ThawBool("AutomaticLineConstraints", true);
+    // Save the mesh or shell of the last group in files, for older versions
+    saveSolid = settings->ThawBool("SaveSolid", false);
     // Draw closed polygons areas
     showContourAreas = settings->ThawBool("ShowContourAreas", false);
     // Export shaded triangles in a 2d view
@@ -299,6 +301,8 @@ void SolveSpaceUI::Exit() {
     settings->FreezeBool("ImmediatelyEditDimension", immediatelyEditDimension);
     // Enable automatic constrains for lines
     settings->FreezeBool("AutomaticLineConstraints", automaticLineConstraints);
+    // Save the mesh or shell of the last group in files, for older versions
+    settings->FreezeBool("SaveSolid", saveSolid);
     // Export shaded triangles in a 2d view
     settings->FreezeBool("ExportShadedTriangles", exportShadedTriangles);
     // Export pwl curves (instead of exact) always
