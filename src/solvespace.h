@@ -597,6 +597,7 @@ public:
     bool     turntableNav;
     bool     immediatelyEditDimension;
     bool     automaticLineConstraints;
+    bool     saveSolid;
     bool     showToolbar;
     bool     highlightHoveredGroup;
     Platform::Path screenshotFile;
