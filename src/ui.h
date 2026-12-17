@@ -103,6 +103,7 @@ enum class Command : uint32_t {
     DIM_SOLID_MODEL,
     PERSPECTIVE_PROJ,
     EXPLODE_SKETCH,
+    HIGHLIGHT_HOVERED_GROUP,
     ONTO_WORKPLANE,
     NEAREST_ORTHO,
     NEAREST_ISO,
@@ -597,6 +598,7 @@ public:
     Platform::MenuItemRef dimSolidModelMenuItem;
     Platform::MenuItemRef perspectiveProjMenuItem;
     Platform::MenuItemRef explodeMenuItem;
+    Platform::MenuItemRef highlightHoveredGroupMenuItem;
     Platform::MenuItemRef showToolbarMenuItem;
     Platform::MenuItemRef showTextWndMenuItem;
     Platform::MenuItemRef dockTextWndLeftMenuItem;

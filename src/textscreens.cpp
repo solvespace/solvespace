@@ -188,6 +188,7 @@ void TextWindow::ScreenHoverGroupWorkplane(int link, uint32_t v) {
     SS.GW.hover.emphasized = true;
 }
 void TextWindow::ScreenHoverGroup(int link, uint32_t v) {
+    if(!SS.highlightHoveredGroup) return;
     SS.GW.hoverGroup.v = v;
 }
 void TextWindow::ScreenHoverEntity(int link, uint32_t v) {

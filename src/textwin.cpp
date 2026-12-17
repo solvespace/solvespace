@@ -1283,6 +1283,12 @@ void TextWindow::ScrollbarEvent(double newPos) {
     if(newPos != scrollPos) {
         scrollPos = (int)newPos;
         window->SetScrollbarPosition(scrollPos);
+        // The pointer is now over different text, so drop the group
+        // highlight until the next mouse move finds what is under it.
+        if(SS.GW.hoverGroup.v) {
+            SS.GW.hoverGroup.v = 0;
+            SS.GW.Invalidate();
+        }
         window->Invalidate();
     }
 }

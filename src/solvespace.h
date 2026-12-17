@@ -598,6 +598,7 @@ public:
     bool     immediatelyEditDimension;
     bool     automaticLineConstraints;
     bool     showToolbar;
+    bool     highlightHoveredGroup;
     Platform::Path screenshotFile;
     RgbaColor backgroundColor;
     bool     exportShadedTriangles;

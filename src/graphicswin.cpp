@@ -97,6 +97,7 @@ const MenuEntry Menu[] = {
 { 1, N_("Darken Inactive Solids"),      Command::DIM_SOLID_MODEL,  0,       KC, mView  },
 { 1, N_("Use &Perspective Projection"), Command::PERSPECTIVE_PROJ, '`',     KC, mView  },
 { 1, N_("Show E&xploded View"),         Command::EXPLODE_SKETCH,   '\\',    KC, mView  },
+{ 1, N_("Highlight Hovered Group"),     Command::HIGHLIGHT_HOVERED_GROUP, 0, KC, mView  },
 { 1, N_("Dimension &Units"),            Command::NONE,             0,       KN, NULL  },
 { 2, N_("Dimensions in &Millimeters"),  Command::UNITS_MM,         0,       KR, mView },
 { 2, N_("Dimensions in M&eters"),       Command::UNITS_METERS,     0,       KR, mView },
@@ -344,6 +345,8 @@ void GraphicsWindow::PopulateMainMenu() {
                 perspectiveProjMenuItem = menuItem;
             } else if(Menu[i].cmd == Command::EXPLODE_SKETCH) {
                 explodeMenuItem = menuItem;
+            } else if(Menu[i].cmd == Command::HIGHLIGHT_HOVERED_GROUP) {
+                highlightHoveredGroupMenuItem = menuItem;
             } else if(Menu[i].cmd == Command::SHOW_TOOLBAR) {
                 showToolbarMenuItem = menuItem;
             } else if(Menu[i].cmd == Command::SHOW_TEXT_WND) {
@@ -827,6 +830,13 @@ void GraphicsWindow::MenuView(Command id) {
             SS.MarkGroupDirty(SS.GW.activeGroup, true);
             break;
 
+        case Command::HIGHLIGHT_HOVERED_GROUP:
+            SS.highlightHoveredGroup = !SS.highlightHoveredGroup;
+            SS.GW.hoverGroup.v = 0;
+            SS.GW.EnsureValidActives();
+            SS.GW.Invalidate();
+            break;
+
         case Command::ONTO_WORKPLANE:
             if(SS.GW.LockedInWorkplane()) {
                 SS.GW.AnimateOntoWorkplane();
@@ -1049,6 +1059,7 @@ void GraphicsWindow::EnsureValidActives() {
     dimSolidModelMenuItem->SetActive(SS.GW.dimSolidModel);
     perspectiveProjMenuItem->SetActive(SS.usePerspectiveProj);
     explodeMenuItem->SetActive(SS.explode);
+    highlightHoveredGroupMenuItem->SetActive(SS.highlightHoveredGroup);
     showToolbarMenuItem->SetActive(SS.showToolbar);
     fullScreenMenuItem->SetActive(SS.GW.window->IsFullScreen());
 
@@ -1471,6 +1482,7 @@ void GraphicsWindow::ClearSuper() {
     ClearPending();
     ClearSelection();
     hover.Clear();
+    hoverGroup.v = 0;
     EnsureValidActives();
 }
 

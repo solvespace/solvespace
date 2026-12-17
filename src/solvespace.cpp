@@ -121,6 +121,8 @@ void SolveSpaceUI::Init() {
     gCode.plungeFeed    = settings->ThawFloat("GCode_PlungeFeed", 10.0);
     // Show toolbar in the graphics window
     showToolbar = settings->ThawBool("ShowToolbar", true);
+    // Highlight a group's entities when its name is hovered in the list of groups
+    highlightHoveredGroup = settings->ThawBool("HighlightHoveredGroup", true);
     // Recent files menus
     for(size_t i = 0; i < MAX_RECENT; i++) {
         std::string rawPath = settings->ThawString("RecentFile_" + std::to_string(i), "");
@@ -322,6 +324,8 @@ void SolveSpaceUI::Exit() {
     settings->FreezeFloat("GCode_PlungeFeed", gCode.plungeFeed);
     // Show toolbar in the graphics window
     settings->FreezeBool("ShowToolbar", showToolbar);
+    // Highlight a group's entities when its name is hovered in the list of groups
+    settings->FreezeBool("HighlightHoveredGroup", highlightHoveredGroup);
     // Autosave timer
     settings->FreezeInt("AutosaveInterval", autosaveInterval);
 
@@ -1171,6 +1175,7 @@ void SolveSpaceUI::Clear() {
     GW.dimSolidModelMenuItem = NULL;
     GW.perspectiveProjMenuItem = NULL;
     GW.explodeMenuItem = NULL;
+    GW.highlightHoveredGroupMenuItem = NULL;
     GW.showToolbarMenuItem = NULL;
     GW.showTextWndMenuItem = NULL;
     GW.fullScreenMenuItem = NULL;
