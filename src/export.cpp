@@ -73,6 +73,9 @@ void SolveSpaceUI::ExportSectionTo(const Platform::Path &filename) {
     n = n.WithMagnitude(1);
     d = origin.Dot(n);
 
+    VectorFileWriter *out = VectorFileWriter::ForFile(filename);
+    if(!out) return;
+
     SEdgeList el = {};
     SBezierList bl = {};
 
@@ -80,7 +83,8 @@ void SolveSpaceUI::ExportSectionTo(const Platform::Path &filename) {
     g->runningMesh.MakeEdgesInPlaneInto(&el, n, d);
 
     // If there's a shell, then grab the edges and possibly Beziers.
-    bool export_as_pwl = SS.exportPwlCurves || fabs(SS.exportOffset) > LENGTH_EPS;
+    bool export_as_pwl = SS.exportPwlCurves ||
+                         (fabs(SS.exportOffset) > LENGTH_EPS && !out->OffsetsCurves());
     g->runningShell.MakeSectionEdgesInto(n, d, &el, export_as_pwl ? NULL : &bl);
 
     // All of these are solid model edges, so use the appropriate style.
@@ -115,14 +119,10 @@ void SolveSpaceUI::ExportSectionTo(const Platform::Path &filename) {
     el.CullExtraneousEdges(/*both=*/false);
     bl.CullIdenticalBeziers(/*both=*/false);
 
-    // And write the edges.
-    VectorFileWriter *out = VectorFileWriter::ForFile(filename);
-    if(out) {
-        // parallel projection (no perspective), and no mesh
-        ExportLinesAndMesh(&el, &bl, NULL,
-                           u, v, n, origin, 0,
-                           out);
-    }
+    // And write the edges; parallel projection (no perspective), and no mesh.
+    ExportLinesAndMesh(&el, &bl, NULL,
+                       u, v, n, origin, 0,
+                       out);
     el.Clear();
     bl.Clear();
 }
@@ -210,7 +210,8 @@ void SolveSpaceUI::ExportViewOrWireframeTo(const Platform::Path &filename, bool 
         Entity *e = &entity;
         if(!e->IsVisible()) continue;
 
-        if(SS.exportPwlCurves || sm || fabs(SS.exportOffset) > LENGTH_EPS)
+        if(SS.exportPwlCurves || sm ||
+           (fabs(SS.exportOffset) > LENGTH_EPS && !out->OffsetsCurves()))
         {
             // We will be doing hidden line removal, which we can't do on
             // exact curves; so we need things broken down to pwls. Same
@@ -336,8 +337,9 @@ void SolveSpaceUI::ExportLinesAndMesh(SEdgeList *sel, SBezierList *sbl, SMesh *s
         }
     }
 
-    // If cutter radius compensation is requested, then perform it now
-    if(fabs(SS.exportOffset) > LENGTH_EPS) {
+    // If cutter radius compensation is requested, then perform it now, unless
+    // the output format does it.
+    if(fabs(SS.exportOffset) > LENGTH_EPS && !out->OffsetsCurves()) {
         // assemble those edges into a polygon, and clear the edge list
         SPolygon sp = {};
         sel->AssemblePolygon(&sp, NULL);
