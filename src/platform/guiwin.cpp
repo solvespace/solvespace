@@ -1437,7 +1437,9 @@ public:
     double GetDevicePixelRatio() override {
         UINT dpi;
         sscheck(dpi = ssGetDpiForWindow(hWindow));
-        return (double)dpi / USER_DEFAULT_SCREEN_DPI;
+        // Use an integer ratio, as bitmap text and icons are blocky when scaled
+        // by a fractional factor.
+        return (double)std::max<UINT>(dpi / USER_DEFAULT_SCREEN_DPI, 1);
     }
 
     // The top-level window that currently contains this one.
