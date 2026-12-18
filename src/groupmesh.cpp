@@ -392,6 +392,162 @@ bool Group::GenerateShellAndMesh(Sketch *sketch) {
 
         thisShell.MakeFromTransformationOf(&impShell, offset, q, scale);
         thisShell.RemapFaces(this, 0);
+    } else if(type == Type::CHAMFER) {
+        Group *src = sketch->GetGroup(opA);
+        Param *p = sketch->param.FindByIdNoOops(h.param(0));
+        if(p) {
+            double dist = p->val;
+            thisShell.MakeFromChamferOf(&src->runningShell, this, dist, sketch);
+            booleanFailed = thisShell.booleanFailed;
+        } else {
+            booleanFailed = true;
+        }
+    } else if(type == Type::FILLET) {
+        Group *src = sketch->GetGroup(opA);
+        Param *p = sketch->param.FindByIdNoOops(h.param(0));
+        if(p) {
+            double radius = p->val;
+            thisShell.MakeFromFilletOf(&src->runningShell, this, radius, sketch);
+            booleanFailed = thisShell.booleanFailed;
+        } else {
+            booleanFailed = true;
+        }
+    }
+
+    // For CHAMFER and FILLET, thisShell is already a complete modified copy of
+    // the source shell (result of exact Boolean difference/union). Skip the
+    // GenerateForBoolean/ASSEMBLE step, and sync generated point entities to
+    // the exact surviving trim corners of the chamfer/fillet surfaces.
+    if(type == Type::CHAMFER || type == Type::FILLET) {
+        if(!booleanFailed && thisShell.surface.n > 0) {
+            // Sync POINT_N_COPY vertices of this (and prior) chamfer/fillet groups
+            // to the exact surviving trim corners in thisShell so wireframe lines
+            // stop cleanly at intersection curves instead of protruding or slanting.
+            auto syncGroupPts = [&](Group *cg) {
+                if(cg->type != Type::CHAMFER && cg->type != Type::FILLET) return;
+                bool isF = (cg->type == Type::FILLET);
+                hEntity fH = cg->Remap(cg->predef.entityB,
+                    isF ? REMAP_FILLET_FACE : REMAP_CHAMFER_FACE);
+                std::vector<Vector> corners;
+                for(SSurface &ss : thisShell.surface) {
+                    if(ss.face != fH.v) continue;
+                    for(STrimBy &stb : ss.trim) {
+                        Vector pts[2] = { stb.start, stb.finish };
+                        for(int k = 0; k < 2; k++) {
+                            bool dup = false;
+                            for(const Vector &u : corners) {
+                                if(u.Equals(pts[k])) { dup = true; break; }
+                            }
+                            if(!dup) corners.push_back(pts[k]);
+                        }
+                    }
+                }
+                if(corners.empty()) return;
+
+                int ptRemaps[4] = {
+                    isF ? REMAP_FILLET_PT_A : REMAP_CHAMFER_PT_A,
+                    isF ? REMAP_FILLET_PT_B : REMAP_CHAMFER_PT_B,
+                    isF ? REMAP_FILLET_PT_D : REMAP_CHAMFER_PT_D,
+                    isF ? REMAP_FILLET_PT_C : REMAP_CHAMFER_PT_C,
+                };
+                Entity *ptsEnt[4] = {};
+                Vector origPos[4] = {};
+                for(int r = 0; r < 4; r++) {
+                    hEntity peH = cg->Remap(cg->predef.entityB, ptRemaps[r]);
+                    Entity *pe = sketch->entity.FindByIdNoOops(peH);
+                    if(pe && pe->type == Entity::Type::POINT_N_COPY) {
+                        ptsEnt[r]  = pe;
+                        origPos[r] = pe->numPoint;
+                    }
+                }
+
+                // Compute original contact edge directions (AB = 0->1, DC = 2->3)
+                // so snapping a shortened endpoint slides strictly along its own
+                // contact edge rather than jumping to a 3-way corner off-line.
+                Vector lineDir[2] = {};
+                bool hasDir[2] = { false, false };
+                if(ptsEnt[0] && ptsEnt[1] && origPos[1].Minus(origPos[0]).Magnitude() > LENGTH_EPS) {
+                    lineDir[0] = origPos[1].Minus(origPos[0]).WithMagnitude(1.0);
+                    hasDir[0] = true;
+                }
+                if(ptsEnt[2] && ptsEnt[3] && origPos[3].Minus(origPos[2]).Magnitude() > LENGTH_EPS) {
+                    lineDir[1] = origPos[3].Minus(origPos[2]).WithMagnitude(1.0);
+                    hasDir[1] = true;
+                }
+
+                std::vector<bool> used(corners.size(), false);
+                for(int r = 0; r < 4; r++) {
+                    if(!ptsEnt[r]) continue;
+                    int pairIdx = (r < 2) ? 0 : 1;
+                    int bestIdx = -1;
+                    double bestScore = 1e30;
+                    for(size_t ci = 0; ci < corners.size(); ci++) {
+                        if(used[ci]) continue;
+                        double d = origPos[r].Minus(corners[ci]).Magnitude();
+                        // Strongly prefer corners lying on the original contact line
+                        double offLine = 0.0;
+                        if(hasDir[pairIdx]) {
+                            Vector rel = corners[ci].Minus(origPos[r]);
+                            Vector perp = rel.Minus(lineDir[pairIdx].ScaledBy(rel.Dot(lineDir[pairIdx])));
+                            offLine = perp.Magnitude();
+                        }
+                        double score = d + offLine * 100.0;
+                        if(score < bestScore) { bestScore = score; bestIdx = (int)ci; }
+                    }
+                    if(bestIdx >= 0) {
+                        ptsEnt[r]->numPoint = corners[bestIdx];
+                        used[bestIdx] = true;
+                    }
+                }
+
+                // Hide any chamfer cap LINE_SEGMENT (AD or BC) whose endpoints no
+                // longer match an actual straight SCurve in thisShell (e.g. when a
+                // second/third chamfer or fillet cut across that corner).
+                if(!isF) {
+                    int capEdgeRemaps[2] = { REMAP_CHAMFER_EDGE_AD, REMAP_CHAMFER_EDGE_BC };
+                    for(int k = 0; k < 2; k++) {
+                        Entity *ee = sketch->entity.FindByIdNoOops(
+                            cg->Remap(cg->predef.entityB, capEdgeRemaps[k]));
+                        if(!ee || ee->type != Entity::Type::LINE_SEGMENT) continue;
+                        Entity *ep0 = sketch->entity.FindByIdNoOops(ee->point[0]);
+                        Entity *ep1 = sketch->entity.FindByIdNoOops(ee->point[1]);
+                        if(!ep0 || !ep1) continue;
+                        Vector p0 = ep0->PointGetNum(), p1 = ep1->PointGetNum();
+                        bool existsInShell = false;
+                        for(SCurve &sc : thisShell.curve) {
+                            if(sc.pts.n != 2) continue;
+                            Vector s0 = sc.pts[0].p, s1 = sc.pts[sc.pts.n - 1].p;
+                            if((s0.Equals(p0) && s1.Equals(p1)) ||
+                               (s0.Equals(p1) && s1.Equals(p0))) {
+                                existsInShell = true;
+                                break;
+                            }
+                        }
+                        if(!existsInShell) {
+                            ee->forceHidden = true;
+                        }
+                    }
+                }
+            };
+            for(Group &gi : sketch->group) {
+                if(gi.order <= order &&
+                   (gi.type == Type::CHAMFER || gi.type == Type::FILLET)) {
+                    syncGroupPts(&gi);
+                }
+            }
+        }
+        if(!IsForcedToMesh(sketch)) {
+            runningShell.MakeFromCopyOf(&thisShell);
+        } else {
+            SMesh thism = {};
+            thism.MakeFromCopyOf(&thisMesh);
+            thisShell.TriangulateInto(&thism);
+            thism.RemoveDegenerateTriangles();
+            runningMesh.MakeFromCopyOf(&thism);
+            thism.Clear();
+        }
+        displayDirty = true;
+        return (booleanFailed != prevBooleanFailed);
     }
 
     if(srcg->meshCombine != CombineAs::ASSEMBLE) {
@@ -473,6 +629,8 @@ void Group::GenerateDisplayItems() {
 
             displayMesh.Clear();
             displayMesh.MakeFromCopyOf(&(pg->displayMesh));
+            displayRenderMesh.Clear();
+            displayRenderMesh.MakeFromCopyOf(&(pg->displayRenderMesh));
 
             displayOutlines.Clear();
             if(SS.GW.showEdges || SS.GW.showOutlines) {
@@ -486,11 +644,51 @@ void Group::GenerateDisplayItems() {
             STriangle *t;
             for(t = runningMesh.l.First(); t; t = runningMesh.l.NextAfter(t)) {
                 STriangle trn = *t;
-                Vector n = trn.Normal();
+                Vector n = trn.EffectiveNormal();
                 trn.an = n;
                 trn.bn = n;
                 trn.cn = n;
                 displayMesh.AddTriangle(&trn);
+            }
+
+            // Global winding consistency fix: When a boolean splits a
+            // surface into multiple shell pieces that share the same face
+            // tag, a small piece may produce only one triangle.  That single
+            // triangle can miss the per-surface WINDING-FIX (which needs
+            // >= 2 triangles for majority voting) and end up with a flipped
+            // display normal.  Fix by grouping all displayMesh triangles
+            // by meta.face and flipping outliers against the majority.
+            for(int i = 0; i < displayMesh.l.n; i++) {
+                STriangle *tri = &displayMesh.l[i];
+                uint32_t face = tri->meta.face;
+                if(face == 0) continue;
+                Vector triNorm = tri->EffectiveNormal();
+                // Count how many same-face triangles agree/disagree.
+                int agree = 0, disagree = 0;
+                for(int j = 0; j < displayMesh.l.n; j++) {
+                    if(j == i) continue;
+                    if(displayMesh.l[j].meta.face != face) continue;
+                    Vector otherNorm = displayMesh.l[j].EffectiveNormal();
+                    if(otherNorm.Dot(triNorm) >= 0)
+                        agree++;
+                    else
+                        disagree++;
+                }
+                // If more same-face triangles disagree than agree, this
+                // triangle is the outlier — flip its display normal.
+                if(disagree > agree && disagree > 0) {
+                    tri->flags ^= STriangle::FLAG_FLIP_DISPLAY_NORMAL;
+                }
+            }
+
+            // Build displayRenderMesh excluding FLAG_DISPLAY_HIDDEN triangles.
+            // displayMesh is preserved intact for watertightness/volume/export.
+            displayRenderMesh.Clear();
+            for(int i = 0; i < displayMesh.l.n; i++) {
+                STriangle *tri = &displayMesh.l[i];
+                if(!(tri->flags & STriangle::FLAG_DISPLAY_HIDDEN)) {
+                    displayRenderMesh.AddTriangle(tri);
+                }
             }
 
             displayOutlines.Clear();
@@ -501,7 +699,7 @@ void Group::GenerateDisplayItems() {
                     // Triangle mesh only; no shell or emphasized edges.
                     runningMesh.MakeOutlinesInto(&rawOutlines, EdgeKind::EMPHASIZED);
                 } else {
-                    displayMesh.MakeOutlinesInto(&rawOutlines, EdgeKind::SHARP);
+                    displayRenderMesh.MakeOutlinesInto(&rawOutlines, EdgeKind::SHARP);
                 }
 
                 PolylineBuilder builder;
@@ -514,7 +712,7 @@ void Group::GenerateDisplayItems() {
         // If we render this mesh, we need to know whether it's transparent,
         // and we'll want all transparent triangles last, to make the depth test
         // work correctly.
-        displayMesh.PrecomputeTransparency();
+        displayRenderMesh.PrecomputeTransparency();
 
         // Recalculate mass center if needed
         if(SS.centerOfMass.draw && SS.centerOfMass.dirty && h == SS.GW.activeGroup) {
@@ -537,7 +735,8 @@ Group *Group::PreviousGroup(Sketch *sketch) const {
 }
 
 Group *Group::RunningMeshGroup(Sketch *sketch) const {
-    if(type == Type::TRANSLATE || type == Type::ROTATE) {
+    if(type == Type::TRANSLATE || type == Type::ROTATE ||
+       type == Type::CHAMFER || type == Type::FILLET) {
         return sketch->GetGroup(opA)->RunningMeshGroup(sketch);
     } else {
         return PreviousGroup(sketch);
@@ -550,6 +749,8 @@ bool Group::IsMeshGroup() {
         case Group::Type::LATHE:
         case Group::Type::REVOLVE:
         case Group::Type::HELIX:
+        case Group::Type::CHAMFER:
+        case Group::Type::FILLET:
         case Group::Type::ROTATE:
         case Group::Type::TRANSLATE:
             return true;
@@ -580,7 +781,7 @@ void Group::DrawMesh(DrawMeshAs how, Canvas *canvas) {
             // The back faces are drawn in red; should never seem them, since we
             // draw closed shells, so that's a debugging aid.
             Canvas::hFill hcfBack = {};
-            if(SS.drawBackFaces && !displayMesh.isTransparent) {
+            if(SS.drawBackFaces && !displayRenderMesh.isTransparent) {
                 Canvas::Fill fillBack = {};
                 fillBack.layer = fillFront.layer;
                 fillBack.color = RgbaColor::FromFloat(1.0f, 0.1f, 0.1f);
@@ -591,7 +792,7 @@ void Group::DrawMesh(DrawMeshAs how, Canvas *canvas) {
 
             // Draw the shaded solid into the depth buffer for hidden line removal,
             // and if we're actually going to display it, to the color buffer too.
-            canvas->DrawMesh(displayMesh, hcfFront, hcfBack);
+            canvas->DrawMesh(displayRenderMesh, hcfFront, hcfBack);
 
             // Draw mesh edges, for debugging.
             if(SS.GW.showMesh) {
@@ -602,7 +803,7 @@ void Group::DrawMesh(DrawMeshAs how, Canvas *canvas) {
                 strokeTriangle.unit   = Canvas::Unit::PX;
                 Canvas::hStroke hcsTriangle = canvas->GetStroke(strokeTriangle);
                 SEdgeList edges = {};
-                for(const STriangle &t : displayMesh.l) {
+                for(const STriangle &t : displayRenderMesh.l) {
                     edges.AddEdge(t.a, t.b);
                     edges.AddEdge(t.b, t.c);
                     edges.AddEdge(t.c, t.a);
@@ -625,7 +826,7 @@ void Group::DrawMesh(DrawMeshAs how, Canvas *canvas) {
             if(he.v != 0 && SK.GetEntity(he)->IsFace()) {
                 faces.push_back(he.v);
             }
-            canvas->DrawFaces(displayMesh, faces, hcf);
+            canvas->DrawFaces(displayRenderMesh, faces, hcf);
             break;
         }
 
@@ -644,7 +845,7 @@ void Group::DrawMesh(DrawMeshAs how, Canvas *canvas) {
             for(auto &fc : gs.face) {
                 faces.push_back(fc.v);
             }
-            canvas->DrawFaces(displayMesh, faces, hcf);
+            canvas->DrawFaces(displayRenderMesh, faces, hcf);
             break;
         }
     }
