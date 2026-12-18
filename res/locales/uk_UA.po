@@ -1358,6 +1358,7 @@ msgid ""
 "    * a point and two line segments (through the point, parallel to the "
 "lines)\n"
 "    * a point and a normal (through the point, orthogonal to the normal)\n"
+"    * a face (on the face, pointing outwards)\n"
 "    * a workplane (copy of the workplane)\n"
 msgstr ""
 "Поганий вибір для ного креслення в робочій площині. Ця група може бути "
@@ -1366,7 +1367,12 @@ msgstr ""
 "    * точки (через точку, ортогонально до координатних осей)\n"
 "    * точки та двох відрізків (через точку, паралельно до відрізків)\n"
 "    * точку та перпендикуляр (через точку, ортогонально перпендикуляру)\n"
+"    * грані (на грані, спрямовано назовні)\n"
 "    * робочої площини (створиться копія площини)\n"
+
+#: group.cpp:203
+msgid "Could not determine the outside of the selected face."
+msgstr "Не вдалося визначити зовнішній бік вибраної грані."
 
 #: group.cpp:170
 msgid ""

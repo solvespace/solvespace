@@ -1384,6 +1384,7 @@ msgid ""
 "    * a point and two line segments (through the point, parallel to the "
 "lines)\n"
 "    * a point and a normal (through the point, orthogonal to the normal)\n"
+"    * a face (on the face, pointing outwards)\n"
 "    * a workplane (copy of the workplane)\n"
 msgstr ""
 "Ungültige Auswahl für neue Skizze in der Arbeitsebene. Diese Gruppe kann "
@@ -1392,6 +1393,14 @@ msgstr ""
 "    * einem Punkt (durch den Punkt, orthogonal zur Koordinatenachse)\n"
 "    * einem Punkt und zwei Linienabschnitten (durch den Punkt, parallel zu "
 "den Linien)\n"
+"    * einem Punkt und einer Normalen (durch den Punkt, orthogonal zur "
+"Normalen)\n"
+"    * einer Fläche (auf der Fläche, nach außen zeigend)\n"
+"    * einer Arbeitsebene (Kopie der Arbeitsebene)\n"
+
+#: group.cpp:203
+msgid "Could not determine the outside of the selected face."
+msgstr "Die Außenseite der gewählten Fläche konnte nicht bestimmt werden."
 
 #: group.cpp:170
 msgid ""

@@ -248,7 +248,7 @@ public:
         WORKPLANE_BY_LINE_SEGMENTS = 6001,
         WORKPLANE_BY_POINT_NORMAL  = 6002,
         //WORKPLANE_BY_POINT_FACE    = 6003,
-        //WORKPLANE_BY_FACE          = 6004,
+        WORKPLANE_BY_FACE          = 6004,
         // For extrudes, translates, and rotates
         ONE_SIDED                  = 7000,
         TWO_SIDED                  = 7001,
@@ -391,6 +391,15 @@ public:
 
     static void MenuGroup(Command id);
     static void MenuGroup(Command id, Platform::Path linkFile);
+
+    // WORKPLANE_BY_FACE: predef.q holds the initial orientation, which
+    // FaceWorkplaneQ then carries along with the face.
+    static Quaternion FaceWorkplaneInitialQ(Vector nOut);
+    static Quaternion FaceWorkplaneQ(Quaternion q0, Vector faceNormal);
+    // Outward normal of a face, from its triangles in the active group's mesh.
+    static bool OutwardNormalOfFace(hEntity face, Vector *nOut);
+    // Sets this group up as a workplane on the face; false if its outside is unknown.
+    bool InitWorkplaneByFace(hEntity face);
 };
 
 // A user request for some primitive or derived operation; for example a

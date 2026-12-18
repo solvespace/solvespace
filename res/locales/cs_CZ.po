@@ -1350,6 +1350,7 @@ msgid ""
 "    * a point and two line segments (through the point, parallel to the "
 "lines)\n"
 "    * a point and a normal (through the point, orthogonal to the normal)\n"
+"    * a face (on the face, pointing outwards)\n"
 "    * a workplane (copy of the workplane)\n"
 msgstr ""
 "Chybný výběr nového náčrtu v pracovním plánu. Tuto skupinu lze vytvořit "
@@ -1358,7 +1359,12 @@ msgstr ""
 "    * bodu (přes bod, kolmo na souřadnicové osy)\n"
 "    * bodu a dvou úseček (procházející bodem, rovnoběžná s přímkami)\n"
 "    * bodu a normály (procházející bodem, kolmá na normálu)\n"
+"    * plochy (na ploše, směrem ven)\n"
 "    * pracovní roviny (kopie pracovní roviny)\n"
+
+#: group.cpp:203
+msgid "Could not determine the outside of the selected face."
+msgstr "Nelze určit vnější stranu zvolené plochy."
 
 #: group.cpp:170
 msgid ""
