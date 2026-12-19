@@ -126,8 +126,9 @@ SCurve SCurve::MakeCopySplitAgainst(SShell *agnstA, SShell *agnstB,
                     continue;
                 }
 
-                Point2d puv;
-                (pi->srf)->ClosestPointTo(pi->p, &puv, /*mustConverge=*/false);
+                // The intersection may lie beyond the edge of the patch, so don't
+                // use ClosestPointTo(), which would move it onto the edge.
+                Point2d puv = pi->pinter;
 
                 // Split the edge if the intersection lies within the surface's
                 // trim curves, or within the chord tol of the trim curve; want

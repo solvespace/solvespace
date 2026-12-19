@@ -87,6 +87,7 @@ set(testsuite_SOURCES
     group/boolean_hole_touching_outline/test.cpp
     group/boolean_split_point_refine/test.cpp
     group/boolean_past_cylinder_end/test.cpp
+    group/boolean_split_past_patch/test.cpp
     group/link/test.cpp
     group/translate_asy/test.cpp
     group/translate_nd/test.cpp
