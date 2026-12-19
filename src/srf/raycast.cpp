@@ -363,6 +363,12 @@ void SSurface::AllPointsIntersecting(Vector a, Vector b,
         if(asSegment && (t > 1 - LENGTH_EPS/bam || t < LENGTH_EPS/bam)) {
             continue;
         }
+        // And that it's really on the line. ClosestPointTo() keeps (u, v) on
+        // the patch, so where the line passes beyond the end of a cylinder we
+        // got a point on its rim instead. Allow the chord tolerance, since the
+        // face that meets us at the rim is trimmed by a pwl curve, and a ray
+        // might go between that and the rim.
+        if(pxyz.DistanceToLine(a, ba) > SS.ChordTolMm() + LENGTH_EPS) continue;
 
         // And that it lies inside our trim region
         Point2d dummy = { 0, 0 };

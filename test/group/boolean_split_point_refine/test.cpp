@@ -9,7 +9,9 @@
 // doesn't cross the cylinder there, so refining the point onto the curve moved
 // it far away; inserted on that segment, it made the curve fold back on itself,
 // and the trim polygon of the surface it bounds was then classified wrongly (28
-// naked or self-intersecting edges). The model is nucleus.slvs.
+// naked or self-intersecting edges). Now AllPointsIntersecting() doesn't return
+// that point, and it would be dropped after refining it if it did; either one
+// fixes this. The model is nucleus.slvs.
 TEST_CASE(normal_watertight_volume) {
     CHECK_LOAD("normal.slvs");
 
