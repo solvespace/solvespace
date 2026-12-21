@@ -544,9 +544,14 @@ bool SShell::ClassifyEdge(Class *indir, Class *outdir,
 
     if(edge_inters == 2) {
         //! @todo make this use the appropriate curved normals
+        // edge_n_out is a chord, so where our surface is curved it isn't in
+        // our tangent plane, and a face tangent to us here wouldn't look it.
+        // Use the direction out of our edge in our tangent plane instead.
+        Vector t_out = (eb.Minus(ea)).Cross(surf_n);
+        if(t_out.Dot(edge_n_out) < 0) t_out = t_out.ScaledBy(-1);
         double dotp[2];
         for(int i = 0; i < 2; i++) {
-            dotp[i] = edge_n_out.DirectionCosineWith(inter_surf_n[i]);
+            dotp[i] = t_out.DirectionCosineWith(inter_surf_n[i]);
         }
 
         if(fabs(dotp[1]) < DOTP_TOL) {
