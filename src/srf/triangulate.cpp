@@ -319,12 +319,15 @@ bool SContour::IsEar(int bp, double scaledEps) const {
 
         // A point on the edge of the triangle is considered to be inside,
         // and therefore makes it a non-ear; but a point on the vertex is
-        // "outside", since that's necessary to make bridges work.
-        if(p.EqualsExactly(tr.a)) continue;
-        if(p.EqualsExactly(tr.c)) continue;
+        // "outside", since that's necessary to make bridges work. Where the
+        // contour passes through a point twice, because pieces of the face
+        // touch there, the two visits come from different trim curves and
+        // may differ by rounding, so don't ask for them to be exactly equal.
+        if(p.Equals(tr.a)) continue;
+        if(p.Equals(tr.c)) continue;
         // points coincident with bp have to be allowed for bridges but edges
         // from that other point must not cross through our triangle.
-        if(p.EqualsExactly(tr.b)) {
+        if(p.Equals(tr.b)) {
             int j = WRAP(i-1, l.n);
             int k = WRAP(i+1, l.n);
             Vector jp = l[j].p;
