@@ -259,6 +259,7 @@ public:
     Point2d     pinter;
     Vector      surfNormal;     // of the intersecting surface, at pinter
     bool        onEdge;         // pinter is on edge of trim poly
+    bool        nearMiss;       // pinter is just outside the trim poly
 };
 
 // A point where a march along the intersection of two surfaces may start or
@@ -348,7 +349,8 @@ public:
     void SplitInHalf(bool byU, SSurface *sa, SSurface *sb);
     void AllPointsIntersecting(Vector a, Vector b,
                                List<SInter> *l,
-                               bool asSegment, bool trimmed, bool inclTangent);
+                               bool asSegment, bool trimmed, bool inclTangent,
+                               bool nearMiss = false);
     void AllPointsIntersectingUntrimmed(Vector a, Vector b,
                                         int *cnt, int *level,
                                         List<Inter> *l, bool asSegment,
@@ -435,7 +437,8 @@ public:
     void MakeIntersectionCurvesAgainst(SShell *against, SShell *into);
     void MakeClassifyingBsps(SShell *useCurvesFrom);
     void AllPointsIntersecting(Vector a, Vector b, List<SInter> *il,
-                                bool asSegment, bool trimmed, bool inclTangent);
+                                bool asSegment, bool trimmed, bool inclTangent,
+                                bool nearMiss = false);
     void MakeCoincidentEdgesInto(SSurface *proto, bool sameNormal,
                                  SEdgeList *el, SShell *useCurvesFrom);
     void RewriteSurfaceHandlesForCurves(SShell *a, SShell *b);

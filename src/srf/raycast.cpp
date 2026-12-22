@@ -248,7 +248,8 @@ void SSurface::AllPointsIntersectingUntrimmed(Vector a, Vector b,
 //-----------------------------------------------------------------------------
 void SSurface::AllPointsIntersecting(Vector a, Vector b,
                                      List<SInter> *l,
-                                     bool asSegment, bool trimmed, bool inclTangent)
+                                     bool asSegment, bool trimmed, bool inclTangent,
+                                     bool nearMiss)
 {
     if(LineEntirelyOutsideBbox(a, b, asSegment)) return;
 
@@ -373,8 +374,18 @@ void SSurface::AllPointsIntersecting(Vector a, Vector b,
         // And that it lies inside our trim region
         Point2d dummy = { 0, 0 };
         SBspUv::Class c = (bsp) ? bsp->ClassifyPoint(puv, dummy, this) : SBspUv::Class::OUTSIDE;
-        if(trimmed && c == SBspUv::Class::OUTSIDE) {
-            continue;
+        bool miss = (trimmed && c == SBspUv::Class::OUTSIDE);
+        if(miss) {
+            // A curved trim is approximated by its PWL version, which lies
+            // inside the curve by up to chord tolerance; but a face that meets
+            // it there may be exact, and a ray can pass between them and miss
+            // the face where it should hit. A flag allows us to report those
+            // near misses as a point on an edge.
+            if(!nearMiss || !bsp ||
+               bsp->MinimumDistanceToEdge(puv, this) > SS.ChordTolMm())
+            {
+                continue;
+            }
         }
 
         // It does, so generate the intersection
@@ -384,6 +395,7 @@ void SSurface::AllPointsIntersecting(Vector a, Vector b,
         si.pinter = puv;
         si.srf = this;
         si.onEdge = (c != SBspUv::Class::INSIDE);
+        si.nearMiss = miss;
         l->Add(&si);
     }
 
@@ -392,11 +404,12 @@ void SSurface::AllPointsIntersecting(Vector a, Vector b,
 
 void SShell::AllPointsIntersecting(Vector a, Vector b,
                                    List<SInter> *il,
-                                   bool asSegment, bool trimmed, bool inclTangent)
+                                   bool asSegment, bool trimmed, bool inclTangent,
+                                   bool nearMiss)
 {
     for(SSurface &ss : surface) {
         ss.AllPointsIntersecting(a, b, il,
-            asSegment, trimmed, inclTangent);
+            asSegment, trimmed, inclTangent, nearMiss);
     }
 }
 
@@ -801,7 +814,8 @@ bool SShell::ClassifyEdge(Class *indir, Class *outdir,
 
         AllPointsIntersecting(
             p.Minus(ray), p.Plus(ray), &l,
-                /*asSegment=*/false, /*trimmed=*/true, /*inclTangent=*/false);
+                /*asSegment=*/false, /*trimmed=*/true, /*inclTangent=*/false,
+                /*nearMiss=*/true);
 
         // no intersections means it's outside
         *indir  = Class::SURF_OUTSIDE;
@@ -819,6 +833,12 @@ bool SShell::ClassifyEdge(Class *indir, Class *outdir,
             }
 
             double d = ((si->p).Minus(p)).Magnitude();
+
+            // A near miss where we start says nothing about where the ray
+            // goes; we just lie on that face's surface, past its pwl trim.
+            // And if every ray we tried had a near miss, give up on them,
+            // and go by the faces the last one hit.
+            if(si->nearMiss && (d < LENGTH_EPS || cnt == 5)) continue;
 
             // We actually should never hit this case; it should have been
             // handled above.
