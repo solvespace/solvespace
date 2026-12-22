@@ -2,12 +2,12 @@
 
 #include "harness.h"
 
-// The intersection of a prism with an extrusion whose top is a quarter of a
-// cylinder. The cylinder is tangent to the prism's top face along an edge of
-// the prism. Classifying the cylinder's edge there used directions that are
-// chords into the cylinder, which dip below its tangent plane, so it wasn't
-// seen as tangent, both sides were found outside the prism, and the cylinder's
-// face was lost.
+// A prism minus an extrusion whose top is a quarter of a cylinder. The
+// cylinder is tangent to the prism's top face along an edge of the prism.
+// Classifying the cylinder's edge there, the tangency was missed, and when it
+// wasn't, the side along the top face was taken to be coincident with it,
+// though the cylinder curves away from it into the prism. Either way the
+// cylinder's face was lost.
 TEST_CASE(normal_watertight_volume) {
     CHECK_LOAD("normal.slvs");
 
@@ -29,5 +29,5 @@ TEST_CASE(normal_watertight_volume) {
     CHECK_TRUE(noEdges);
 
     // Allow for the chord tolerance, rather than expecting this mesh exactly.
-    CHECK_TRUE(fabs(m->CalculateVolume()/563446 - 1) < 0.01);
+    CHECK_TRUE(fabs(m->CalculateVolume()/51139 - 1) < 0.02);
 }

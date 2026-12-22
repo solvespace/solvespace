@@ -564,7 +564,9 @@ bool SShell::ClassifyEdge(Class *indir, Class *outdir,
         // The class of the side of our edge that face 0 extends into, when
         // face 0 lies in our tangent plane at p and face 1 does not. That's
         // coincident with the shell if face 0 really is coincident with our
-        // surface, but see below for when it's only tangent to it.
+        // surface, but see below for when it's only tangent to it. Our
+        // surface may also curve away from face 0, so where this is used,
+        // MeasureRegion() checks where that side of our edge really is.
         Class towards_0 =
             (surf_n.Dot(inter_surf_n[0])) > 0 ? Class::SURF_COINC_SAME : Class::SURF_COINC_OPP;
 
@@ -648,19 +650,19 @@ bool SShell::ClassifyEdge(Class *indir, Class *outdir,
             }
         } else if(fabs(dotp[0]) < DOTP_TOL && dotp[1] > DOTP_TOL) {
             if(edge_n_out.Dot(inter_edge_n[0]) > 0) {
-                *indir  = towards_0;
+                *indir  = MeasureRegion(towards_0, inter_srf[0], edgeSrf, p, edge_n_in);
                 *outdir = Class::SURF_OUTSIDE;
             } else {
                 *indir  = Class::SURF_INSIDE;
-                *outdir = towards_0;
+                *outdir = MeasureRegion(towards_0, inter_srf[0], edgeSrf, p, edge_n_out);
             }
         } else if(fabs(dotp[0]) < DOTP_TOL && dotp[1] < -DOTP_TOL) {
             if(edge_n_out.Dot(inter_edge_n[0]) > 0) {
-                *indir  = towards_0;
+                *indir  = MeasureRegion(towards_0, inter_srf[0], edgeSrf, p, edge_n_in);
                 *outdir = Class::SURF_INSIDE;
             } else {
                 *indir  = Class::SURF_OUTSIDE;
-                *outdir = towards_0;
+                *outdir = MeasureRegion(towards_0, inter_srf[0], edgeSrf, p, edge_n_out);
             }
         } else if(dotp[0] > DOTP_TOL && dotp[1] > DOTP_TOL) {
             *indir  = Class::SURF_INSIDE;
