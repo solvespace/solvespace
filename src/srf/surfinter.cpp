@@ -383,8 +383,11 @@ bool SSurface::MarchIntersection(SSurface *b, Vector start, Vector startv,
             dp = nb.Cross(na).WithMagnitude(1.0);
             if(!fwd) dp = dp.ScaledBy(-1.0);
         }
+        // Where the curve is nearly straight, the step grows a lot, and
+        // where it then bends it can take more than 20 tries to get back
+        // within the chord tolerance; don't step past the bend.
         int i;
-        for(i = 0; i < 20; i++) {
+        for(i = 0; i < 20 || (tol > maxtol && i < 40); i++) {
             np = start.Plus(dp.ScaledBy(step));
             npc = ClosestPointOnThisAndSurface(b, np);
             tol = (npc.Minus(np)).Magnitude();
