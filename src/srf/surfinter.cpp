@@ -737,10 +737,17 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
             // surface, as across the seam of a lathe; then only the part of
             // it on this patch is the intersection.
             SShell *shplane = (splane == this) ? agnstA : agnstB;
+            Vector smax, smin;
+            sext->GetAxisAlignedBounding(&smax, &smin);
             for(SCurve &sc : shplane->curve) {
                 if(sc.source == SCurve::Source::INTERSECTION) continue;
                 if(!sc.isExact) continue;
                 if((sc.surfA != splane->h) && (sc.surfB != splane->h)) continue;
+                // Most curves are nowhere near the patch, and checking points
+                // along them is slow.
+                Vector cmax, cmin;
+                sc.GetAxisAlignedBounding(&cmax, &cmin);
+                if(Vector::BoundingBoxesDisjoint(smax, smin, cmax, cmin)) continue;
                 std::vector<SBezier> parts;
                 sext->PartsOfCurveOn(&sc.exact, &parts);
                 for(SBezier &part : parts) {
