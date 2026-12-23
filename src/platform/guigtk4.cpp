@@ -991,6 +991,9 @@ public:
     }
 
     ~WindowImplGtk4() override {
+        // Destroying the widgets can report the pointer leaving the drawing area,
+        // when the window's owner has already let go of it.
+        onMouseEvent = nullptr;
         if(dockParent) {
             dockParent->RemoveDocked(content);
         }
