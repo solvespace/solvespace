@@ -267,6 +267,9 @@ public:
     virtual void FinishAndCloseFile() = 0;
     virtual bool HasCanvasSize() const = 0;
     virtual bool CanOutputMesh() const = 0;
+    // True for formats that apply the cutter radius offset themselves, to the
+    // exact curves; the offset then doesn't force them into line segments.
+    virtual bool OffsetsCurves() const { return false; }
 };
 class DxfFileWriter : public VectorFileWriter {
 public:
@@ -378,7 +381,26 @@ class Step2dFileWriter : public VectorFileWriter {
 };
 class GCodeFileWriter : public VectorFileWriter {
 public:
-    SEdgeList sel;
+    // A chain of curves, end to end, recorded as it comes in and written to
+    // the file at the end, once for each pass.
+    struct Path {
+        std::vector<SBezier> beziers;
+        bool closed;
+    };
+    std::vector<Path> paths;
+
+    // A line or a circular arc in the xy plane, as written to the file.
+    struct Move {
+        bool   arc;
+        bool   ccw;     // for an arc, counterclockwise seen from +z
+        Vector a, b;    // start and end
+        Vector c;       // for an arc, the center
+    };
+
+    std::string Number(double mm) const;
+    void MovesFromPath(const Path &path, std::vector<Move> *moves) const;
+    bool OffsetLoop(const std::vector<Move> &in, double d, std::vector<Move> *out) const;
+    void WriteMove(const Move &m);
     void StartPath( RgbaColor strokeRgb, double lineWidth,
                     bool filled, RgbaColor fillRgb, hStyle hs) override;
     void FinishPath(RgbaColor strokeRgb, double lineWidth,
@@ -390,6 +412,9 @@ public:
     void FinishAndCloseFile() override;
     bool HasCanvasSize() const override { return false; }
     bool CanOutputMesh() const override { return false; }
+    // Dimensions and comments are not part of a tool path.
+    bool OutputConstraints(IdList<Constraint,hConstraint> *) override { return true; }
+    bool OffsetsCurves() const override { return true; }
 };
 
 #ifdef LIBRARY

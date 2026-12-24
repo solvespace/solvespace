@@ -129,6 +129,7 @@ if(ENABLE_GUI OR ENABLE_CLI)
         drawconstraint.cpp
         drawentity.cpp
         export.cpp
+        exportgcode.cpp
         exportstep.cpp
         exportvector.cpp
         file.cpp
