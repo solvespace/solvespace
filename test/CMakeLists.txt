@@ -17,6 +17,7 @@ set(testsuite_SOURCES
     harness.cpp
     analysis/contour_area/test.cpp
     core/curvature/test.cpp
+    core/planar/test.cpp
     core/raycast/test.cpp
     core/expr/test.cpp
     core/locale/test.cpp
@@ -91,6 +92,7 @@ set(testsuite_SOURCES
     group/boolean_tangent_at_shell_edge/test.cpp
     group/boolean_ray_near_miss/test.cpp
     group/link/test.cpp
+    group/loft/test.cpp
     group/translate_asy/test.cpp
     group/translate_nd/test.cpp
 )

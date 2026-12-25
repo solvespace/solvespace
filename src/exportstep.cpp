@@ -392,7 +392,7 @@ int StepFileWriter::ExportCurveLoop(SBezierLoop *loop, bool inner) {
     // Generate "exactly closed" contours, with the same vertex id for the
     // finish of a previous edge and the start of the next one. So we need
     // the finish of the last Bezier in the loop before we start our process.
-    bool vertex_has_alias;
+    bool vertex_has_alias = false;
     if(!HasCartesianPointAnAlias(id, sb->Finish(), id + 1, &vertex_has_alias)) {
         fprintf(f, CARTESIAN_POINT_FORMAT,
             id, CO(sb->Finish()));
@@ -429,7 +429,7 @@ int StepFileWriter::ExportCurveLoop(SBezierLoop *loop, bool inner) {
             thisFinish = lastFinish;
         }
 
-        bool flip_edge;
+        bool flip_edge = false;
         if (!HasEdgeCurveAnAlias(id, prevFinish, thisFinish, InsertCurve(curveId), &flip_edge)) {
             fprintf(f, "#%d=EDGE_CURVE('',#%d,#%d,#%d,%s);\n",
                 id, prevFinish, thisFinish, InsertCurve(curveId), ".T.");
