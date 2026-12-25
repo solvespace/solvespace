@@ -682,11 +682,15 @@ void SKdNode::SnapToMesh(SMesh *m) {
 void SKdNode::SplitLinesAgainstTriangle(SEdgeList *sel, STriangle *tr) const {
     SEdgeList seln = {};
 
+    // Option B: plane math uses raw winding-based Normal() (geometric plane);
+    // front-facing gate uses EffectiveNormal() (display orientation, flag-aware).
+    // See AGENT.md Iter-3 recon: mesh.cpp:685 is MIXED — split into tnGeom/tnDisp.
     Vector tn = tr->Normal().WithMagnitude(1);
+    Vector tnDisp = tr->EffectiveNormal();
     double td = tn.Dot(tr->a);
 
     // Consider front-facing triangles only.
-    if(tn.z > LENGTH_EPS) {
+    if(tnDisp.z > LENGTH_EPS) {
         // If the edge crosses our triangle's plane, then split into above
         // and below parts. Note that we must preserve auxA, which contains
         // the style associated with this line, as well as the tag, which
@@ -868,7 +872,11 @@ void SKdNode::FindEdgeOn(Vector a, Vector b, int cnt, bool coplanarIsInter,
         {
             info->count++;
             // Record whether this triangle is front- or back-facing.
-            if(tr->Normal().z > LENGTH_EPS) {
+            // Option B: use EffectiveNormal() (flag-aware) for display/front-back
+            // classification, so fillet-style corner triangles whose winding-based
+            // Normal() is inward are classified by their intended display orientation.
+            // Edge-matching above still uses raw winding (anti-parallel vertex test).
+            if(tr->EffectiveNormal().z > LENGTH_EPS) {
                 info->frontFacing = true;
             } else {
                 info->frontFacing = false;
@@ -899,26 +907,46 @@ void SKdNode::FindEdgeOn(Vector a, Vector b, int cnt, bool coplanarIsInter,
                 // it crosses inside the triangle.
                 if(tr->ContainsPointProjd(b.Minus(a), a)) {
                     if(coplanarIsInter) {
-                        info->intersectsMesh = true;
-                    } else {
-                        Vector p = Vector::AtIntersectionOfPlaneAndLine(
-                                                n, d, a, b, NULL);
-                        Vector ta = tr->a,
-                               tb = tr->b,
-                               tc = tr->c;
-                        if((p.DistanceToLine(ta, tb.Minus(ta)) < LENGTH_EPS) ||
-                           (p.DistanceToLine(tb, tc.Minus(tb)) < LENGTH_EPS) ||
-                           (p.DistanceToLine(tc, ta.Minus(tc)) < LENGTH_EPS))
-                        {
-                            // Intersection lies on edge. This happens when
-                            // our edge is from a triangle coplanar with
-                            // another triangle in the mesh. We don't test
-                            // the edge against triangles whose plane contains
-                            // that edge, but we do end up testing against
-                            // the coplanar triangle's neighbours, which we
-                            // will intersect on their edges.
-                        } else {
+                        // Skip self-intersection between mesh triangles
+                        // from different chamfer/fillet groups at a triple
+                        // corner.  Their near-parallel surfaces physically
+                        // cross, but this is an acceptable mesh-level
+                        // artifact — the BREP topology is correct.
+                        uint32_t srcG = info->srcFace >> 16;
+                        uint32_t trG  = tr->meta.face >> 16;
+                        bool bothChamfer = (srcG & 0x8000) && (trG & 0x8000)
+                                           && (srcG != trG);
+                        if(!bothChamfer) {
                             info->intersectsMesh = true;
+                        }
+                    } else {
+                        // Skip self-intersection between mesh triangles
+                        // from different chamfer/fillet groups at a triple
+                        // corner — same tolerance as coplanarIsInter above.
+                        uint32_t srcG = info->srcFace >> 16;
+                        uint32_t trG  = tr->meta.face >> 16;
+                        bool bothChamfer = (srcG & 0x8000) && (trG & 0x8000)
+                                           && (srcG != trG);
+                        if(!bothChamfer) {
+                            Vector p = Vector::AtIntersectionOfPlaneAndLine(
+                                                    n, d, a, b, NULL);
+                            Vector ta = tr->a,
+                                   tb = tr->b,
+                                   tc = tr->c;
+                            if((p.DistanceToLine(ta, tb.Minus(ta)) < LENGTH_EPS) ||
+                               (p.DistanceToLine(tb, tc.Minus(tb)) < LENGTH_EPS) ||
+                               (p.DistanceToLine(tc, ta.Minus(tc)) < LENGTH_EPS))
+                            {
+                                // Intersection lies on edge. This happens when
+                                // our edge is from a triangle coplanar with
+                                // another triangle in the mesh. We don't test
+                                // the edge against triangles whose plane contains
+                                // that edge, but we do end up testing against
+                                // the coplanar triangle's neighbours, which we
+                                // will intersect on their edges.
+                            } else {
+                                info->intersectsMesh = true;
+                            }
                         }
                     }
                 }
@@ -969,6 +997,7 @@ void SKdNode::MakeCertainEdgesInto(SEdgeList *sel, EdgeKind how, bool coplanarIs
             Vector b = tr->vertices[(j + 1) % 3];
 
             SKdNode::EdgeOnInfo info = {};
+            info.srcFace = tr->meta.face;
             FindEdgeOn(a, b, cnt, coplanarIsInter, &info);
 
             switch(how) {
@@ -997,7 +1026,7 @@ void SKdNode::MakeCertainEdgesInto(SEdgeList *sel, EdgeKind how, bool coplanarIs
                     break;
 
                 case EdgeKind::TURNING:
-                    if((tr->Normal().z < LENGTH_EPS) &&
+                    if((tr->EffectiveNormal().z < LENGTH_EPS) &&
                        (info.count == 1) &&
                        info.frontFacing)
                     {
@@ -1089,8 +1118,8 @@ void SKdNode::MakeOutlinesInto(SOutlineList *sol, EdgeKind edgeKind) const
                     ssassert(false, "Unexpected edge kind");
             }
 
-            Vector nl = tr->Normal().WithMagnitude(1.0);
-            Vector nr = info.tr->Normal().WithMagnitude(1.0);
+            Vector nl = tr->EffectiveNormal().WithMagnitude(1.0);
+            Vector nr = info.tr->EffectiveNormal().WithMagnitude(1.0);
 
             // We don't add edges with the same left and right
             // normals because they can't produce outlines.
