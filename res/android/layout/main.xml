@@ -5,6 +5,13 @@
         android:id="@+id/surf"
         android:layout_height="match_parent"
         android:layout_width="match_parent"/>
+    <ImageButton
+        android:id="@+id/open"
+        android:layout_alignParentBottom="true"
+        android:layout_alignParentEnd="true"
+        android:layout_height="wrap_content"
+        android:layout_width="wrap_content"
+        style="?android:attr/actionOverflowButtonStyle"/>
     <LinearLayout
         android:id="@+id/drawer"
         android:layout_height="wrap_content"

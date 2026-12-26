@@ -20,7 +20,7 @@ import java.io.*;
 import java.util.*;
 
 public class SolveSpaceActivity extends Activity
-implements SurfaceHolder.Callback2, ActionBar.OnNavigationListener,
+implements SurfaceHolder.Callback2,
 View.OnTouchListener, View.OnGenericMotionListener, TextView.OnEditorActionListener,
 DialogInterface.OnCancelListener, DialogInterface.OnClickListener,
 PopupWindow.OnDismissListener, DialogInterface.OnDismissListener, View.OnClickListener
@@ -51,6 +51,8 @@ PopupWindow.OnDismissListener, DialogInterface.OnDismissListener, View.OnClickLi
     private int mouseDown;
     private int currWid;
 
+    private int expanded = 0;
+
     // Layout constants for the scrollbar.
     private static final int SCROLLBAR_TRACK_PADDING = 8; // dp
 
@@ -60,8 +62,11 @@ PopupWindow.OnDismissListener, DialogInterface.OnDismissListener, View.OnClickLi
         super.onCreate(savedInstanceState);
         setContentView(R.layout.main);
         View hand = findViewById(R.id.hand);
-        hand.setTag(0);
+        //hand.setTag(0);
         hand.setOnClickListener(this);
+        View opn = findViewById(R.id.open);
+        //opn.setTag(0);
+        opn.setOnClickListener(this);
         Configuration conf = getResources().getConfiguration();
         notifyOrientation(conf);
         SurfaceView sv = findViewById(R.id.surf);
@@ -126,11 +131,13 @@ PopupWindow.OnDismissListener, DialogInterface.OnDismissListener, View.OnClickLi
         );
         LinearLayout v = findViewById(R.id.drawer);
         View hand = findViewById(R.id.hand);
+        View opn = findViewById(R.id.open);
         RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams)v.getLayoutParams();
+        RelativeLayout.LayoutParams opara = (RelativeLayout.LayoutParams)opn.getLayoutParams();
         ViewGroup.LayoutParams handParams = hand.getLayoutParams();
         DisplayMetrics dm = getResources().getDisplayMetrics();
         int dp8 = (int)TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 8, dm);
-        int opening = 1-(Integer)hand.getTag();
+        int opening = expanded-1;
         if (isVert) {
             params.width = params.MATCH_PARENT;
             params.height = (int)TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 320, dm);
@@ -139,7 +146,8 @@ PopupWindow.OnDismissListener, DialogInterface.OnDismissListener, View.OnClickLi
             params.setMarginEnd(0);
             handParams.height = dp8;
             handParams.width = params.MATCH_PARENT;
-            params.bottomMargin = opening*(dp8 - params.height);
+            params.bottomMargin = opening*params.height;
+            opara.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
             v.setOrientation(LinearLayout.VERTICAL);
         } else {
             params.width = (int)TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 400, dm);
@@ -148,8 +156,9 @@ PopupWindow.OnDismissListener, DialogInterface.OnDismissListener, View.OnClickLi
             params.addRule(RelativeLayout.ALIGN_PARENT_END);
             handParams.height = params.MATCH_PARENT;
             handParams.width = dp8;
-            params.setMarginEnd(opening*(dp8 - params.width));
+            params.setMarginEnd(opening*params.width);
             params.bottomMargin = 0;
+            opara.removeRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
             v.setOrientation(LinearLayout.HORIZONTAL);
         }
     }
@@ -610,7 +619,9 @@ PopupWindow.OnDismissListener, DialogInterface.OnDismissListener, View.OnClickLi
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent ev) {
-        if (!super.onKeyDown(keyCode, ev))
+        if (keyCode == KeyEvent.KEYCODE_BACK && expanded != 0)
+            onClick(null);
+        else if (!super.onKeyDown(keyCode, ev))
             svs[0].postOnAnimation(new Key(0, ev));
         return true;
     }
@@ -652,18 +663,17 @@ PopupWindow.OnDismissListener, DialogInterface.OnDismissListener, View.OnClickLi
 
     @Override
     public void onClick(View v) {
-        int opening = (Integer)v.getTag();
+        int opening = -expanded;
         LinearLayout lr = findViewById(R.id.drawer);
-        ViewGroup.LayoutParams handParams = v.getLayoutParams();
         ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams)lr.getLayoutParams();
         DisplayMetrics dm = getResources().getDisplayMetrics();
         if (lr.getOrientation() == LinearLayout.VERTICAL) {
-            params.bottomMargin = opening*(handParams.height - (int)TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 320, dm));
+            params.bottomMargin = opening*(int)TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 320, dm);
         } else {
-            params.setMarginEnd(opening*(handParams.width - (int)TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 400, dm)));
+            params.setMarginEnd(opening*(int)TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 400, dm));
         }
         lr.requestLayout();
-        v.setTag(1-opening);
+        expanded = 1+opening;
     }
 
     private native void nativeInit(AssetManager amgr, String[] strs);
