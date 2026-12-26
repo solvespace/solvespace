@@ -67,6 +67,54 @@ void Group::ExtrusionForceVectorTo(const Vector &v) {
     SK.GetParam(h.param(2))->val = v.z;
 }
 
+Quaternion Group::FaceWorkplaneInitialQ(Vector nOut) {
+    // Oriented by the world axes, not the view: v up (Y), u horizontal. Noise is
+    // dropped so that axis-aligned faces stay exactly axis-aligned.
+    auto clean = [](double c) { return fabs(c) < 1e-9 ? 0.0 : c; };
+    Vector n = Vector{clean(nOut.x), clean(nOut.y), clean(nOut.z)}.WithMagnitude(1);
+
+    Vector u = Vector{0, 1, 0}.Cross(n);
+    // Facing up or down: no "up", use X.
+    if(u.Magnitude() < 1e-6) u = Vector{1, 0, 0}.Minus(n.ScaledBy(n.x));
+    u = u.WithMagnitude(1);
+    return Quaternion::From(u, n.Cross(u));
+}
+
+Quaternion Group::FaceWorkplaneQ(Quaternion q0, Vector faceNormal) {
+    Vector n0 = q0.RotationN();
+    Vector n  = faceNormal.WithMagnitude(1);
+    // Face normals aren't consistently outward: stay on the side it was created on.
+    if(n.Dot(n0) < 0) n = n.ScaledBy(-1);
+
+    // Smallest rotation from the stored normal to the current one.
+    Vector axis = n0.Cross(n);
+    double sinA = axis.Magnitude();
+    if(sinA < 1e-9) return q0;
+    return Quaternion::From(axis, atan2(sinA, n0.Dot(n))).Times(q0);
+}
+
+bool Group::OutwardNormalOfFace(hEntity face, Vector *nOut) {
+    Group *g = SK.GetGroup(SS.GW.activeGroup);
+    g->GenerateDisplayItems();
+    for(const STriangle &tr : g->displayMesh.l) {
+        if(tr.meta.face != face.v) continue;
+        Vector n = tr.Normal();
+        if(n.Magnitude() < 1e-12) continue;
+        *nOut = n.WithMagnitude(1);
+        return true;
+    }
+    return false;
+}
+
+bool Group::InitWorkplaneByFace(hEntity face) {
+    Vector n0;
+    if(!OutwardNormalOfFace(face, &n0)) return false;
+    subtype        = Subtype::WORKPLANE_BY_FACE;
+    predef.entityB = face;
+    predef.q       = FaceWorkplaneInitialQ(n0);
+    return true;
+}
+
 void Group::MenuGroup(Command id)  {
     MenuGroup(id, Platform::Path());
 }
@@ -139,7 +187,8 @@ void Group::MenuGroup(Command id, Platform::Path linkFile) {
                         g.predef.negateV = wrkplg->predef.negateV;
                     } else if(wrkplg->subtype == Subtype::WORKPLANE_BY_POINT_ORTHO) {
                         g.predef.q = wrkplg->predef.q;
-                    } else if(wrkplg->subtype == Subtype::WORKPLANE_BY_POINT_NORMAL) {
+                    } else if(wrkplg->subtype == Subtype::WORKPLANE_BY_POINT_NORMAL ||
+                              wrkplg->subtype == Subtype::WORKPLANE_BY_FACE) {
                         g.predef.q = wrkplg->predef.q;
                         g.predef.entityB = wrkplg->predef.entityB;
                     } else ssassert(false, "Unexpected workplane subtype");
@@ -149,6 +198,11 @@ void Group::MenuGroup(Command id, Platform::Path linkFile) {
                 g.predef.entityB = gs.anyNormal[0];
                 g.predef.q      = SK.GetEntity(gs.anyNormal[0])->NormalGetNum();
                 g.predef.origin = gs.point[0];
+            } else if(gs.faces == 1 && gs.n == 1) {
+                if(!g.InitWorkplaneByFace(gs.face[0])) {
+                    Error(_("Could not determine the outside of the selected face."));
+                    return;
+                }
             //} else if(gs.faces == 1 && gs.points == 1 && gs.n == 2) {
             //    g.subtype = Subtype::WORKPLANE_BY_POINT_FACE;
             //    g.predef.q      = SK.GetEntity(gs.face[0])->NormalGetNum();
@@ -161,6 +215,7 @@ void Group::MenuGroup(Command id, Platform::Path linkFile) {
                         "parallel to the lines)\n"
                         "    * a point and a normal (through the point, "
                         "orthogonal to the normal)\n"
+                        "    * a face (on the face, pointing outwards)\n"
                         /*"    * a point and a face (through the point, "
                         "parallel to the face)\n"*/
                         "    * a workplane (copy of the workplane)\n"));
@@ -468,6 +523,9 @@ void Group::Generate(Sketch *sketch, EntityList *entity, ParamList *param)
                 q = predef.q;
             } else if(subtype == Subtype::WORKPLANE_BY_POINT_NORMAL) {
                 q = sketch->GetEntity(predef.entityB)->NormalGetNum();
+            } else if(subtype == Subtype::WORKPLANE_BY_FACE) {
+                q = FaceWorkplaneQ(predef.q,
+                                   sketch->GetEntity(predef.entityB)->FaceGetNormalNum());
             } else ssassert(false, "Unexpected workplane subtype");
 
             Entity normal = {};
@@ -483,7 +541,9 @@ void Group::Generate(Sketch *sketch, EntityList *entity, ParamList *param)
             Entity point = {};
             point.sketch = sketch;
             point.type = Entity::Type::POINT_N_COPY;
-            point.numPoint = sketch->GetEntity(predef.origin)->PointGetNum();
+            point.numPoint = (subtype == Subtype::WORKPLANE_BY_FACE)
+                ? sketch->GetEntity(predef.entityB)->FaceGetPointNum()
+                : sketch->GetEntity(predef.origin)->PointGetNum();
             point.construction = true;
             point.group = h;
             point.h = h.entity(2);
