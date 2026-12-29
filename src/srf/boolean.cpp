@@ -191,11 +191,12 @@ SCurve SCurve::MakeCopySplitAgainst(SShell *agnstA, SShell *agnstB,
             });
 
             // And now uses the intersections to generate our split pwl edge(s)
-            Vector prev = {VERY_POSITIVE, 0, 0};
+            Vector prev = lineStart;
             for(pi = il.First(); pi; pi = il.NextAfter(pi)) {
                 // On-edge intersection will generate same split point for
-                // both surfaces, so don't create zero-length edge.
-                if(!prev.Equals(pi->p)) {
+                // both surfaces, so don't create zero-length edge. Likewise
+                // if the split point is at either end of our segment.
+                if(!prev.Equals(pi->p) && !(p->p).Equals(pi->p)) {
                     SCurvePt scpt;
                     scpt.tag    = 0;
                     scpt.p      = pi->p;
