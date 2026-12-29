@@ -415,26 +415,6 @@ void SShell::AllPointsIntersecting(Vector a, Vector b,
 
 
 
-SShell::Class SShell::ClassifyRegion(Vector edge_n, Vector inter_surf_n,
-                           Vector edge_surf_n) const
-{
-    double dot = inter_surf_n.DirectionCosineWith(edge_n);
-    if(fabs(dot) < DOTP_TOL) {
-        // The edge's surface and the edge-on-face surface
-        // are coincident. Test the edge's surface normal
-        // to see if it's with same or opposite normals.
-        if(inter_surf_n.Dot(edge_surf_n) > 0) {
-            return Class::SURF_COINC_SAME;
-        } else {
-            return Class::SURF_COINC_OPP;
-        }
-    } else if(dot > 0) {
-        return Class::SURF_OUTSIDE;
-    } else {
-        return Class::SURF_INSIDE;
-    }
-}
-
 //-----------------------------------------------------------------------------
 // Does the given point lie on our shell? There are many cases; inside and
 // outside are obvious, but then there's all the edge-on-edge and edge-on-face
@@ -450,63 +430,45 @@ SShell::Class SShell::ClassifyRegion(Vector edge_n, Vector inter_surf_n,
 static const double Random[8] = {1.278, 5.0103, 9.427, -2.331, 7.13, 2.954, 5.034, -4.777};
  
 //-----------------------------------------------------------------------------
-// A face of our shell meets the surface being classified edge-on, with its
-// normal parallel to that surface's normal at p, so the face lies in that
-// surface's tangent plane at p. It might be coincident with the surface there,
-// or it might merely be tangent to it at the shell's edge and curve away from
-// it past that edge. The normals at p can't tell those apart, so probe the
-// face's actual geometry a little way in from the shell's edge, and report how
-// far it then deviates from the tangent plane (measured along nu, a unit
-// normal to the surface at p). The direction we probed in, which points into
-// the face perpendicular to the shell's edge, is returned in f.
+// Is srf tangent to edgeSrf at p, a point on an edge that lies on both? The
+// unit vector t is tangent to edgeSrf and perpendicular to the edge. A distance
+// x along t from the edge, srf is at a height of about theta*x + k*x*x/2 above
+// edgeSrf, along edgeSrf's normal, where theta is the angle between them and k
+// is the difference of their curvatures, returned in *k.
+//
+// If theta isn't zero then the surfaces cross at the edge, and again where the
+// height gets back to zero; but between those they're at most theta^2/(2*k)
+// apart. If that's less than LENGTH_EPS then the edge is just a little off the
+// line where they're tangent, and srf is on the same side of edgeSrf on both
+// sides of the edge.
+//
+// If the curvatures are the same across the edge, then compare them along it.
+// Those are the same too if the edge really lies on both surfaces; if not, then
+// it's only within LENGTH_EPS of srf, near where the surfaces are tangent, and
+// srf curves away from it.
 //-----------------------------------------------------------------------------
-static double ProbeTangentFace(SSurface *srf, Vector p, Vector inter_edge_n,
-                               Vector nu, Vector *f, bool *flat)
+static bool TangentAtEdge(SSurface *srf, SSurface *edgeSrf, Vector p, Vector t, double *k)
 {
-    // Probe at a small fraction of the face's own size, so that the deviation
-    // of a curved face is well above numerical noise no matter the model's
-    // scale.
-    Vector c00 = srf->ctrl[0][0],
-           cm0 = srf->ctrl[srf->degm][0],
-           c0n = srf->ctrl[0][srf->degn],
-           cmn = srf->ctrl[srf->degm][srf->degn];
-    double size = max(max((cm0.Minus(c00)).Magnitude(),
-                          (c0n.Minus(c00)).Magnitude()),
-                      (cmn.Minus(c00)).Magnitude());
-    // inter_edge_n points out of the face, so negate it to probe into it.
-    *f = (inter_edge_n.ScaledBy(-1)).WithMagnitude(max(size / 20, LENGTH_EPS * 100));
+    *k = 0;
+    Point2d ps, pe;
+    srf->ClosestPointTo(p, &ps, /*mustConverge=*/false);
+    Vector ns = srf->NormalAt(ps).WithMagnitude(1);
+    double theta = t.Dot(ns);
+    // The height above is only for a small angle.
+    if(fabs(theta) > 0.1) return false;
 
-    Point2d fuv;
-    srf->ClosestPointTo(p.Plus(*f), &fuv, /*mustConverge=*/false);
-    double dev = ((srf->PointAt(fuv)).Minus(p)).Dot(nu);
-    *flat = fabs(dev) < max(LENGTH_EPS, 1e-3 * f->Magnitude());
-    return dev;
-}
+    edgeSrf->ClosestPointTo(p, &pe, /*mustConverge=*/false);
+    Vector ne = edgeSrf->NormalAt(pe).WithMagnitude(1);
+    double ks, ke, h12, ksa, kea;
+    srf->CurvatureFormAt(ps.x, ps.y, t, ns.Cross(t), &ks, &h12, &ksa);
+    edgeSrf->CurvatureFormAt(pe.x, pe.y, t, ne.Cross(t), &ke, &h12, &kea);
+    double sign = (ns.Dot(ne) < 0) ? -1 : 1;
+    *k = sign*ks - ke;
+    if(fabs(*k) < LENGTH_EPS) *k = sign*ksa - kea;
+    // The curvature isn't defined at a singularity, like the tip of a cone.
+    if(IsReasonable(*k)) *k = 0;
 
-//-----------------------------------------------------------------------------
-// Our edge at p is on srf, to within LENGTH_EPS, and c is the class of the
-// region of edgeSrf on one side of it, a little way along edge_n, from the
-// direction of edge_n relative to srf's normal. That assumes that p is on srf
-// exactly, and that neither surface curves much. Near where the surfaces are
-// tangent, p may be inside or outside srf by nearly LENGTH_EPS, more than the
-// direction of edge_n moves it, or edgeSrf may curve away from srf, so the
-// region could be on the other side of srf, or not coincident with it; and
-// the two surfaces sharing our edge could then disagree about it. So measure
-// where the region actually is: the signed distance of edgeSrf's point there
-// from srf, along srf's outward normal. That's well resolved far below
-// LENGTH_EPS; only if it's below RATPOLY_EPS too, the tolerance to which we
-// refine points onto surfaces, do we keep c.
-//-----------------------------------------------------------------------------
-static SShell::Class MeasureRegion(SShell::Class c, SSurface *srf,
-                                   SSurface *edgeSrf, Vector p, Vector edge_n)
-{
-    Point2d quv, suv;
-    edgeSrf->ClosestPointTo(p.Plus(edge_n), &quv, /*mustConverge=*/false);
-    Vector q = edgeSrf->PointAt(quv);
-    srf->ClosestPointTo(q, &suv, /*mustConverge=*/false);
-    double d = (q.Minus(srf->PointAt(suv))).Dot(srf->NormalAt(suv).WithMagnitude(1));
-    if(fabs(d) < LENGTH_EPS/100) return c;
-    return (d > 0) ? SShell::Class::SURF_OUTSIDE : SShell::Class::SURF_INSIDE;
+    return fabs(theta) < SShell::DOTP_TOL || theta*theta < 2*fabs(*k)*LENGTH_EPS;
 }
 
 bool SShell::ClassifyEdge(Class *indir, Class *outdir,
@@ -516,6 +478,11 @@ bool SShell::ClassifyEdge(Class *indir, Class *outdir,
                           SSurface *edgeSrf)
 {
     List<SInter> l = {};
+
+    // The direction out of our edge, in our tangent plane. (Where our surface
+    // is curved, edge_n_out is a chord, so it isn't in that plane.)
+    Vector t_out = ((eb.Minus(ea)).Cross(surf_n)).WithMagnitude(1);
+    if(t_out.Dot(edge_n_out) < 0) t_out = t_out.ScaledBy(-1);
 
     // First, check for edge-on-edge
     int edge_inters = 0;
@@ -556,52 +523,31 @@ bool SShell::ClassifyEdge(Class *indir, Class *outdir,
     }
 
     if(edge_inters == 2) {
-        //! @todo make this use the appropriate curved normals
-        // edge_n_out is a chord, so where our surface is curved it isn't in
-        // our tangent plane, and a face tangent to us here wouldn't look it.
-        // Use the direction out of our edge in our tangent plane instead.
-        Vector t_out = (eb.Minus(ea)).Cross(surf_n);
-        if(t_out.Dot(edge_n_out) < 0) t_out = t_out.ScaledBy(-1);
-        double dotp[2];
+        // How each face curves away from our surface, along our normal; and
+        // the angle between them, or zero if they're tangent.
+        double dotp[2], dev[2];
         for(int i = 0; i < 2; i++) {
             dotp[i] = t_out.DirectionCosineWith(inter_surf_n[i]);
+            if(TangentAtEdge(inter_srf[i], edgeSrf, p, t_out, &dev[i])) dotp[i] = 0;
         }
 
         if(fabs(dotp[1]) < DOTP_TOL) {
             swap(dotp[0],         dotp[1]);
             swap(inter_surf_n[0], inter_surf_n[1]);
             swap(inter_edge_n[0], inter_edge_n[1]);
-            swap(inter_srf[0],    inter_srf[1]);
+            swap(dev[0],          dev[1]);
         }
 
         // The class of the side of our edge that face 0 extends into, when
-        // face 0 lies in our tangent plane at p and face 1 does not. That's
-        // coincident with the shell if face 0 really is coincident with our
-        // surface, but see below for when it's only tangent to it. Our
-        // surface may also curve away from face 0, so where this is used,
-        // MeasureRegion() checks where that side of our edge really is.
-        Class towards_0 =
-            (surf_n.Dot(inter_surf_n[0])) > 0 ? Class::SURF_COINC_SAME : Class::SURF_COINC_OPP;
-
-        if(fabs(dotp[0]) < DOTP_TOL && fabs(dotp[1]) >= DOTP_TOL) {
-            // Face 0 might be merely tangent to our surface at the shell's
-            // edge, curving away from it past that edge, e.g. where the
-            // spline face of a cut is tangent to the face it cuts through
-            // and the cut's other face crosses that face there (issue
-            // #1291). Then the side of our edge towards face 0 is not
-            // coincident with the shell at all; it's inside or outside it
-            // depending on which way face 0 curves away.
-            Vector f;
-            bool   flat;
-            double dev = ProbeTangentFace(inter_srf[0], p, inter_edge_n[0],
-                                          surf_n.WithMagnitude(1), &f, &flat);
-            if(!flat) {
-                // As in the both-tangent case below: our edge is on the
-                // shell's material side of face 0 iff face 0 curves away
-                // opposite its own outward normal.
-                towards_0 = (dev * surf_n.Dot(inter_surf_n[0]) > 0) ?
-                                Class::SURF_INSIDE : Class::SURF_OUTSIDE;
-            }
+        // face 0 is tangent to our surface at p and face 1 is not. That's
+        // coincident with the shell if face 0 doesn't curve away from our
+        // surface. Otherwise it's inside or outside, depending on which way
+        // face 0 curves away: our edge is on the shell's material side of
+        // face 0 iff that's towards face 0's own outward normal.
+        bool same = surf_n.Dot(inter_surf_n[0]) > 0;
+        Class towards_0 = same ? Class::SURF_COINC_SAME : Class::SURF_COINC_OPP;
+        if(fabs(dev[0]) > LENGTH_EPS) {
+            towards_0 = ((dev[0] > 0) == same) ? Class::SURF_INSIDE : Class::SURF_OUTSIDE;
         }
 
         if(fabs(dotp[0]) < DOTP_TOL && fabs(dotp[1]) < DOTP_TOL) {
@@ -613,16 +559,13 @@ bool SShell::ClassifyEdge(Class *indir, Class *outdir,
             // curving away from it past that edge (e.g. a fillet cylinder
             // meeting the flat cap it's tangent to, issue #1291); the
             // side of our edge towards such a face is not coincident with
-            // the shell. The normals at p can't distinguish these, so
-            // probe each face's actual geometry a little way in from the
-            // shell's edge.
+            // the shell. The normals at p can't distinguish these, but the
+            // curvatures can.
             Vector f[2];    // points into face i, perpendicular to edge
-            double dev[2];  // face i's deviation from our tangent plane
-            bool   flat[2]; // does face i lie in our tangent plane?
-            Vector nu = surf_n.WithMagnitude(1);
+            bool   flat[2]; // does face i curve the same way as our surface?
             for(int i = 0; i < 2; i++) {
-                dev[i] = ProbeTangentFace(inter_srf[i], p, inter_edge_n[i], nu,
-                                          &f[i], &flat[i]);
+                f[i] = inter_edge_n[i].ScaledBy(-1);
+                flat[i] = fabs(dev[i]) <= LENGTH_EPS;
             }
             Class *dir[2] = { indir, outdir };
             Vector  en[2] = { edge_n_in, edge_n_out };
@@ -663,19 +606,19 @@ bool SShell::ClassifyEdge(Class *indir, Class *outdir,
             }
         } else if(fabs(dotp[0]) < DOTP_TOL && dotp[1] > DOTP_TOL) {
             if(edge_n_out.Dot(inter_edge_n[0]) > 0) {
-                *indir  = MeasureRegion(towards_0, inter_srf[0], edgeSrf, p, edge_n_in);
+                *indir  = towards_0;
                 *outdir = Class::SURF_OUTSIDE;
             } else {
                 *indir  = Class::SURF_INSIDE;
-                *outdir = MeasureRegion(towards_0, inter_srf[0], edgeSrf, p, edge_n_out);
+                *outdir = towards_0;
             }
         } else if(fabs(dotp[0]) < DOTP_TOL && dotp[1] < -DOTP_TOL) {
             if(edge_n_out.Dot(inter_edge_n[0]) > 0) {
-                *indir  = MeasureRegion(towards_0, inter_srf[0], edgeSrf, p, edge_n_in);
+                *indir  = towards_0;
                 *outdir = Class::SURF_INSIDE;
             } else {
                 *indir  = Class::SURF_OUTSIDE;
-                *outdir = MeasureRegion(towards_0, inter_srf[0], edgeSrf, p, edge_n_out);
+                *outdir = towards_0;
             }
         } else if(dotp[0] > DOTP_TOL && dotp[1] > DOTP_TOL) {
             *indir  = Class::SURF_INSIDE;
@@ -789,17 +732,21 @@ bool SShell::ClassifyEdge(Class *indir, Class *outdir,
         if(c == SBspUv::Class::OUTSIDE) continue;
 
         // Edge-on-face (unless edge-on-edge above superseded)
-        Point2d pin, pout;
-        srf.ClosestPointTo(p.Plus(edge_n_in),  &pin,  /*mustConverge=*/false);
-        srf.ClosestPointTo(p.Plus(edge_n_out), &pout, /*mustConverge=*/false);
-
-        Vector surf_n_in  = srf.NormalAt(pin),
-               surf_n_out = srf.NormalAt(pout);
-
-        *indir  = ClassifyRegion(edge_n_in,  surf_n_in,  surf_n);
-        *outdir = ClassifyRegion(edge_n_out, surf_n_out, surf_n);
-        *indir  = MeasureRegion(*indir,  &srf, edgeSrf, p, edge_n_in);
-        *outdir = MeasureRegion(*outdir, &srf, edgeSrf, p, edge_n_out);
+        Vector n = srf.NormalAt(puv);
+        double k;
+        if(TangentAtEdge(&srf, edgeSrf, p, t_out, &k)) {
+            bool same = surf_n.Dot(n) > 0;
+            if(fabs(k) > LENGTH_EPS) {
+                *indir = ((k > 0) == same) ? Class::SURF_INSIDE : Class::SURF_OUTSIDE;
+            } else {
+                *indir = same ? Class::SURF_COINC_SAME : Class::SURF_COINC_OPP;
+            }
+            *outdir = *indir;
+        } else {
+            bool out = t_out.Dot(n) > 0;
+            *indir  = out ? Class::SURF_INSIDE  : Class::SURF_OUTSIDE;
+            *outdir = out ? Class::SURF_OUTSIDE : Class::SURF_INSIDE;
+        }
         return true;
     }
 
