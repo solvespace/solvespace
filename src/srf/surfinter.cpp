@@ -50,6 +50,73 @@ static int PwlIndexAt(SCurve *sc, Vector p) {
 }
 
 //-----------------------------------------------------------------------------
+// Copy the part of on's pwl from a to b, two points on the curve, to pts. The
+// two curves then have the same points there. They are vertices on both, so
+// that cleanup (RemoveShortSegments()), which judges each curve by its own
+// surfaces, can't remove one but not the other.
+//-----------------------------------------------------------------------------
+static bool SharePwlBetween(SCurve *on, Vector a, Vector b, List<SCurvePt> *pts) {
+    if(!on) return false;
+    int ia = PwlIndexAt(on, a),
+        ib = PwlIndexAt(on, b);
+    // Inserting the second end can move the first one along.
+    if(ia >= 0) ia = PwlIndexAt(on, a);
+    if(ia < 0 || ib < 0 || ia == ib) return false;
+
+    pts->Clear();
+    int step = (ib > ia) ? 1 : -1;
+    for(int i = ia; i != ib + step; i += step) {
+        on->pts[i].vertex = true;
+        pts->Add(&(on->pts[i]));
+    }
+    return true;
+}
+
+//-----------------------------------------------------------------------------
+// We marched along the curve where srf, from the shell sh, and srfB intersect;
+// its pwl is pts. If srf already has a marched trim curve that passes through
+// both ends and lies on srfB, as where srfB is coincident with the surface that
+// srf meets there, then that's the same curve, but marched with other points.
+// Follow the pwl of that curve's copy in into instead, so that the two agree.
+//-----------------------------------------------------------------------------
+static bool FollowMarchedCurve(SSurface *srf, SShell *sh, SSurface *srfB, SShell *into,
+                               List<SCurvePt> *pts)
+{
+    Vector a = pts->First()->p,
+           b = pts->Last()->p;
+    for(SCurve &sc : sh->curve) {
+        if(sc.isExact) continue;
+        if((sc.surfA != srf->h) && (sc.surfB != srf->h)) continue;
+
+        bool hasA = false, hasB = false;
+        for(SCurvePt &pt : sc.pts) {
+            if(pt.p.Equals(a)) hasA = true;
+            if(pt.p.Equals(b)) hasB = true;
+        }
+        if(!hasA || !hasB) continue;
+
+        bool onB = true;
+        for(SCurvePt &pt : sc.pts) {
+            Point2d puv;
+            srfB->ClosestPointTo(pt.p, &puv, /*mustConverge=*/false);
+            if(!(srfB->PointAt(puv)).Equals(pt.p)) {
+                onB = false;
+                break;
+            }
+        }
+        if(!onB) continue;
+
+        bool shared;
+#pragma omp critical(into)
+        {
+            shared = SharePwlBetween(into->curve.FindByIdNoOops(sc.newH), a, b, pts);
+        }
+        if(shared) return true;
+    }
+    return false;
+}
+
+//-----------------------------------------------------------------------------
 // Add the exact curve sb as the intersection of this surface and srfB. If
 // sb is a piece of the curve onCurve in into, it follows that curve's pwl,
 // with the piece's ends added to it, so that the two have the same points.
@@ -98,24 +165,7 @@ void SSurface::AddExactIntersectionCurve(SBezier *sb, SSurface *srfB,
             }
         } else if(onCurve.v != 0) {
             SCurve *on = into->curve.FindByIdNoOops(onCurve);
-            int i0 = -1, i1 = -1;
-            if(on) {
-                i0 = PwlIndexAt(on, sb->Start());
-                i1 = PwlIndexAt(on, sb->Finish());
-                // Inserting the second end can move the first one along.
-                if(i0 >= 0) i0 = PwlIndexAt(on, sb->Start());
-            }
-            if(i0 >= 0 && i1 >= 0 && i0 != i1) {
-                existing = on;
-                backwards = (i1 < i0);
-                // The shared points are vertices on both curves, so that
-                // cleanup (RemoveShortSegments()), which judges each curve
-                // by its own surfaces, can't remove one but not the other.
-                for(int i = std::min(i0, i1); i <= std::max(i0, i1); i++) {
-                    on->pts[i].vertex = true;
-                    sc.pts.Add(&(on->pts[i]));
-                }
-            }
+            if(SharePwlBetween(on, sb->Start(), sb->Finish(), &(sc.pts))) existing = on;
         }
     }// end omp critical
     if(existing) {
@@ -871,12 +921,20 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
             mpl[0].tag = 1;
             mpl.RemoveTagged();
 
-            MarchIntersection(b, start, startv, fromTangent, &mpl, &sc.pts);
+            bool reached = MarchIntersection(b, start, startv, fromTangent, &mpl, &sc.pts);
             mpl.RemoveTagged();
 
-            // And now we split and insert the curve
-            SCurve split = sc.MakeCopySplitAgainst(agnstA, agnstB, this, b);
-            sc.Clear();
+            // And now we split and insert the curve; if it follows an existing
+            // one, then that's split already.
+            SCurve split;
+            if(reached && (FollowMarchedCurve(this, agnstA, b, into, &sc.pts) ||
+                           FollowMarchedCurve(b, agnstB, this, into, &sc.pts)))
+            {
+                split = sc;
+            } else {
+                split = sc.MakeCopySplitAgainst(agnstA, agnstB, this, b);
+                sc.Clear();
+            }
 #pragma omp critical(into)
             {
                 into->curve.AddAndAssignId(&split);
