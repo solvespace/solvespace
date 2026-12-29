@@ -84,6 +84,7 @@ set(testsuite_SOURCES
     group/boolean_tangent_hole/test.cpp
     group/boolean_skewed_extrude/test.cpp
     group/boolean_trim_across_seam/test.cpp
+    group/boolean_marched_curve_again/test.cpp
     group/boolean_hole_touching_outline/test.cpp
     group/boolean_split_point_refine/test.cpp
     group/boolean_past_cylinder_end/test.cpp
