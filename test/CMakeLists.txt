@@ -91,6 +91,7 @@ set(testsuite_SOURCES
     group/boolean_tangent_at_shell_edge/test.cpp
     group/boolean_ray_near_miss/test.cpp
     group/boolean_march_past_bend/test.cpp
+    group/boolean_near_tangent_walls/test.cpp
     group/link/test.cpp
     group/translate_asy/test.cpp
     group/translate_nd/test.cpp

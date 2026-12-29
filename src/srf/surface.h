@@ -454,8 +454,6 @@ public:
         SURF_COINC_OPP  = 400
     };
     static const double DOTP_TOL;
-    Class ClassifyRegion(Vector edge_n, Vector inter_surf_n,
-                       Vector edge_surf_n) const;
 
     bool ClassifyEdge(Class *indir, Class *outdir,
                       Vector ea, Vector eb,
