@@ -68,6 +68,50 @@ static void FindVertsOnCurve(List<SInter> *l, const SCurve *curve, SShell *sh) {
 }
 
 //-----------------------------------------------------------------------------
+// Add the points of sc's pwl that lie on the exact curve sb to l.
+//-----------------------------------------------------------------------------
+static void FindPwlPointsOnCurve(SPointList *l, const SBezier *sb, const SCurve *sc) {
+    for(const SCurvePt &pt : sc->pts) {
+        double t;
+        sb->ClosestPointTo(pt.p, &t, /*mustConverge=*/false);
+        if(t < -LENGTH_EPS || t > 1 + LENGTH_EPS) continue;
+        if(!(sb->PointAt(t)).Equals(pt.p)) continue;
+        if(!l->ContainsPoint(pt.p)) l->Add(pt.p);
+    }
+}
+
+//-----------------------------------------------------------------------------
+// A curve of the shell may overlap this one, as two arcs of the same circle do,
+// but have a different pwl. Both need the same points where they overlap, or
+// the trims that follow them won't match; so find the points of either one that
+// lie on the other.
+//-----------------------------------------------------------------------------
+static void FindOverlapPoints(List<SInter> *l, const SCurve *curve, SShell *sh) {
+    if(curve->exact.deg < 2) return;
+
+    Vector amax, amin, bmax, bmin;
+    curve->GetAxisAlignedBounding(&amax, &amin);
+    for(const SCurve &sc : sh->curve) {
+        if(!sc.isExact || sc.exact.deg < 2) continue;
+        sc.GetAxisAlignedBounding(&bmax, &bmin);
+        if(Vector::BoundingBoxesDisjoint(amax, amin, bmax, bmin)) continue;
+
+        SPointList spl = {};
+        FindPwlPointsOnCurve(&spl, &(curve->exact), &sc);
+        FindPwlPointsOnCurve(&spl, &(sc.exact), curve);
+        // Curves that only cross or touch have fewer points in common.
+        if(spl.l.n >= 3) {
+            for(const SPoint &sp : spl.l) {
+                SInter inter = {};
+                inter.p = sp.p;
+                l->Add(&inter);
+            }
+        }
+        spl.Clear();
+    }
+}
+
+//-----------------------------------------------------------------------------
 // Take our original pwl curve. Wherever an edge intersects a surface within
 // either agnstA or agnstB, split the piecewise linear element. Then refine
 // the intersection so that it lies on all three relevant surfaces: the
@@ -89,6 +133,15 @@ SCurve SCurve::MakeCopySplitAgainst(SShell *agnstA, SShell *agnstB,
             FindVertsOnCurve(&vertpts, this, agnstA);
         if(agnstB)
             FindVertsOnCurve(&vertpts, this, agnstB);
+    }
+    // And any points that we should share with a curve that overlaps ours.
+    List<SInter> overlap = {};
+    if(isExact) {
+        if(agnstA)
+            FindOverlapPoints(&overlap, this, agnstA);
+        if(agnstB)
+            FindOverlapPoints(&overlap, this, agnstB);
+        for(const SInter &si : overlap) vertpts.Add(&si);
     }
     
     const SCurvePt *p = pts.First();
@@ -211,6 +264,14 @@ SCurve SCurve::MakeCopySplitAgainst(SShell *agnstA, SShell *agnstB,
         ret.pts.Add(p);
         prev = *p;
     }
+    // Some of the shared points were ours already. Make them all vertices, so
+    // that cleanup can't remove one from this curve but not from the other.
+    for(SCurvePt &pt : ret.pts) {
+        for(const SInter &si : overlap) {
+            if((pt.p).Equals(si.p)) pt.vertex = true;
+        }
+    }
+    overlap.Clear();
     vertpts.Clear();
     return ret;
 }
