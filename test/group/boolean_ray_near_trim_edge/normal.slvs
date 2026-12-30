@@ -1,0 +1,2178 @@
+±²³SolveSpaceREVa
+
+
+Group.h.v=00000001
+Group.type=5000
+Group.name=#references
+Group.color=ff000000
+Group.skipFirst=0
+Group.predef.swapUV=0
+Group.predef.negateU=0
+Group.predef.negateV=0
+Group.visible=1
+Group.suppress=0
+Group.relaxConstraints=0
+Group.allowRedundant=0
+Group.allDimsReference=0
+Group.scale=1.00000000000000000000
+Group.remap={
+}
+AddGroup
+
+Group.h.v=00000002
+Group.type=5001
+Group.order=1
+Group.name=sketch-in-plane
+Group.activeWorkplane.v=80020000
+Group.color=ff000000
+Group.subtype=6000
+Group.skipFirst=0
+Group.predef.q.w=1.00000000000000000000
+Group.predef.origin.v=00010001
+Group.predef.swapUV=0
+Group.predef.negateU=0
+Group.predef.negateV=0
+Group.visible=1
+Group.suppress=0
+Group.relaxConstraints=0
+Group.allowRedundant=0
+Group.allDimsReference=0
+Group.scale=1.00000000000000000000
+Group.remap={
+}
+AddGroup
+
+Group.h.v=00000003
+Group.type=5100
+Group.order=2
+Group.name=extrude
+Group.opA.v=00000002
+Group.color=00646464
+Group.subtype=7000
+Group.skipFirst=0
+Group.predef.entityB.v=80020000
+Group.predef.swapUV=0
+Group.predef.negateU=0
+Group.predef.negateV=0
+Group.visible=1
+Group.suppress=0
+Group.relaxConstraints=0
+Group.allowRedundant=0
+Group.allDimsReference=0
+Group.scale=1.00000000000000000000
+Group.remap={
+    1 00040000 1002
+    2 00040001 1002
+    3 00040020 1002
+    4 00040040 1002
+    5 00040000 1001
+    6 00040001 1001
+    7 00040020 1001
+    8 00040040 1001
+    9 00040001 1003
+    10 00050000 1002
+    11 00050001 1002
+    12 00050020 1002
+    13 00050040 1002
+    14 00050000 1001
+    15 00050001 1001
+    16 00050020 1001
+    17 00050040 1001
+    18 00050001 1003
+    19 80020000 1002
+    20 80020000 1001
+    21 80020001 1002
+    22 80020002 1002
+    23 80020001 1001
+    24 80020002 1001
+    25 80020002 1003
+    26 00000000 1001
+    27 00000000 1002
+}
+AddGroup
+
+Group.h.v=00000004
+Group.type=5001
+Group.order=3
+Group.name=sketch-in-plane
+Group.activeWorkplane.v=80040000
+Group.color=00646464
+Group.subtype=6000
+Group.skipFirst=0
+Group.predef.q.w=0.50000000000000000000
+Group.predef.q.vx=0.50000000000000000000
+Group.predef.q.vy=-0.50000000000000000000
+Group.predef.q.vz=-0.50000000000000000000
+Group.predef.origin.v=00060000
+Group.predef.swapUV=0
+Group.predef.negateU=0
+Group.predef.negateV=0
+Group.visible=1
+Group.suppress=0
+Group.relaxConstraints=0
+Group.allowRedundant=0
+Group.allDimsReference=0
+Group.scale=1.00000000000000000000
+Group.remap={
+}
+AddGroup
+
+Group.h.v=00000005
+Group.type=5201
+Group.order=4
+Group.name=translate
+Group.activeWorkplane.v=80040000
+Group.opA.v=00000004
+Group.valA=5.00000000000000000000
+Group.color=00646464
+Group.subtype=7000
+Group.skipFirst=0
+Group.predef.entityB.v=80040000
+Group.predef.swapUV=0
+Group.predef.negateU=0
+Group.predef.negateV=0
+Group.visible=1
+Group.suppress=0
+Group.relaxConstraints=0
+Group.allowRedundant=0
+Group.allDimsReference=0
+Group.scale=1.00000000000000000000
+Group.remap={
+    1 00070000 0
+    2 00070001 0
+    3 00070020 0
+    4 00070040 0
+    5 80040000 0
+    6 80040001 0
+    7 80040002 0
+    8 00070000 1
+    9 00070001 1
+    10 00070020 1
+    11 00070040 1
+    12 80040000 1
+    13 80040001 1
+    14 80040002 1
+    15 00070000 1000
+    16 00070001 1000
+    17 00070020 1000
+    18 00070040 1000
+    19 80040000 1000
+    20 80040001 1000
+    21 80040002 1000
+    22 00070000 2
+    23 00070001 2
+    24 00070020 2
+    25 00070040 2
+    26 80040000 2
+    27 80040001 2
+    28 80040002 2
+    29 00070000 3
+    30 00070001 3
+    31 00070020 3
+    32 00070040 3
+    33 80040000 3
+    34 80040001 3
+    35 80040002 3
+    36 00070000 4
+    37 00070001 4
+    38 00070020 4
+    39 00070040 4
+    40 80040000 4
+    41 80040001 4
+    42 80040002 4
+    43 00070000 5
+    44 00070001 5
+    45 00070020 5
+    46 00070040 5
+    47 80040000 5
+    48 80040001 5
+    49 80040002 5
+    50 00070000 6
+    51 00070001 6
+    52 00070020 6
+    53 00070040 6
+    54 80040000 6
+    55 80040001 6
+    56 80040002 6
+    57 00070000 7
+    58 00070001 7
+    59 00070020 7
+    60 00070040 7
+    61 80040000 7
+    62 80040001 7
+    63 80040002 7
+    64 00070000 8
+    65 00070001 8
+    66 00070020 8
+    67 00070040 8
+    68 80040000 8
+    69 80040001 8
+    70 80040002 8
+    71 00070000 9
+    72 00070001 9
+    73 00070020 9
+    74 00070040 9
+    75 80040000 9
+    76 80040001 9
+    77 80040002 9
+    78 00070000 10
+    79 00070001 10
+    80 00070020 10
+    81 00070040 10
+    82 80040000 10
+    83 80040001 10
+    84 80040002 10
+    85 00070000 11
+    86 00070001 11
+    87 00070020 11
+    88 00070040 11
+    89 80040000 11
+    90 80040001 11
+    91 80040002 11
+    92 00070000 12
+    93 00070001 12
+    94 00070020 12
+    95 00070040 12
+    96 80040000 12
+    97 80040001 12
+    98 80040002 12
+    99 00070000 13
+    100 00070001 13
+    101 00070020 13
+    102 00070040 13
+    103 80040000 13
+    104 80040001 13
+    105 80040002 13
+}
+AddGroup
+
+Group.h.v=00000006
+Group.type=5100
+Group.order=5
+Group.name=extrude
+Group.opA.v=00000005
+Group.color=00646464
+Group.subtype=7000
+Group.skipFirst=0
+Group.meshCombine=1
+Group.predef.entityB.v=80040000
+Group.predef.swapUV=0
+Group.predef.negateU=0
+Group.predef.negateV=0
+Group.visible=1
+Group.suppress=0
+Group.relaxConstraints=0
+Group.allowRedundant=0
+Group.allDimsReference=0
+Group.scale=1.00000000000000000000
+Group.remap={
+    1 80050001 1002
+    2 80050002 1002
+    3 80050003 1002
+    4 80050004 1002
+    5 80050001 1001
+    6 80050002 1001
+    7 80050003 1001
+    8 80050004 1001
+    9 80050002 1003
+    10 80050006 1002
+    11 80050007 1002
+    12 80050006 1001
+    13 80050007 1001
+    14 80050007 1003
+    15 80050008 1002
+    16 80050009 1002
+    17 8005000a 1002
+    18 8005000b 1002
+    19 80050008 1001
+    20 80050009 1001
+    21 8005000a 1001
+    22 8005000b 1001
+    23 80050009 1003
+    24 8005000d 1002
+    25 8005000e 1002
+    26 8005000d 1001
+    27 8005000e 1001
+    28 8005000e 1003
+    29 8005000f 1002
+    30 80050010 1002
+    31 80050011 1002
+    32 80050012 1002
+    33 8005000f 1001
+    34 80050010 1001
+    35 80050011 1001
+    36 80050012 1001
+    37 80050010 1003
+    38 80050014 1002
+    39 80050015 1002
+    40 80050014 1001
+    41 80050015 1001
+    42 80050015 1003
+    43 00000000 1001
+    44 00000000 1002
+    45 80050016 1002
+    46 80050017 1002
+    47 80050018 1002
+    48 80050019 1002
+    49 80050016 1001
+    50 80050017 1001
+    51 80050018 1001
+    52 80050019 1001
+    53 80050017 1003
+    54 8005001b 1002
+    55 8005001c 1002
+    56 8005001b 1001
+    57 8005001c 1001
+    58 8005001c 1003
+    59 8005001d 1002
+    60 8005001e 1002
+    61 8005001f 1002
+    62 80050020 1002
+    63 8005001d 1001
+    64 8005001e 1001
+    65 8005001f 1001
+    66 80050020 1001
+    67 8005001e 1003
+    68 80050022 1002
+    69 80050023 1002
+    70 80050022 1001
+    71 80050023 1001
+    72 80050023 1003
+    73 80050024 1002
+    74 80050025 1002
+    75 80050026 1002
+    76 80050027 1002
+    77 80050024 1001
+    78 80050025 1001
+    79 80050026 1001
+    80 80050027 1001
+    81 80050025 1003
+    82 80050029 1002
+    83 8005002a 1002
+    84 80050029 1001
+    85 8005002a 1001
+    86 8005002a 1003
+    87 8005002b 1002
+    88 8005002c 1002
+    89 8005002d 1002
+    90 8005002e 1002
+    91 8005002b 1001
+    92 8005002c 1001
+    93 8005002d 1001
+    94 8005002e 1001
+    95 8005002c 1003
+    96 80050030 1002
+    97 80050031 1002
+    98 80050030 1001
+    99 80050031 1001
+    100 80050031 1003
+    101 80050032 1002
+    102 80050033 1002
+    103 80050034 1002
+    104 80050035 1002
+    105 80050032 1001
+    106 80050033 1001
+    107 80050034 1001
+    108 80050035 1001
+    109 80050033 1003
+    110 80050037 1002
+    111 80050038 1002
+    112 80050037 1001
+    113 80050038 1001
+    114 80050038 1003
+    115 80050039 1002
+    116 8005003a 1002
+    117 8005003b 1002
+    118 8005003c 1002
+    119 80050039 1001
+    120 8005003a 1001
+    121 8005003b 1001
+    122 8005003c 1001
+    123 8005003a 1003
+    124 8005003e 1002
+    125 8005003f 1002
+    126 8005003e 1001
+    127 8005003f 1001
+    128 8005003f 1003
+    129 80050040 1002
+    130 80050041 1002
+    131 80050042 1002
+    132 80050043 1002
+    133 80050040 1001
+    134 80050041 1001
+    135 80050042 1001
+    136 80050043 1001
+    137 80050041 1003
+    138 80050045 1002
+    139 80050046 1002
+    140 80050045 1001
+    141 80050046 1001
+    142 80050046 1003
+    143 80050047 1002
+    144 80050048 1002
+    145 80050049 1002
+    146 8005004a 1002
+    147 80050047 1001
+    148 80050048 1001
+    149 80050049 1001
+    150 8005004a 1001
+    151 80050048 1003
+    152 8005004c 1002
+    153 8005004d 1002
+    154 8005004c 1001
+    155 8005004d 1001
+    156 8005004d 1003
+    157 8005004e 1002
+    158 8005004f 1002
+    159 80050050 1002
+    160 80050051 1002
+    161 8005004e 1001
+    162 8005004f 1001
+    163 80050050 1001
+    164 80050051 1001
+    165 8005004f 1003
+    166 80050053 1002
+    167 80050054 1002
+    168 80050053 1001
+    169 80050054 1001
+    170 80050054 1003
+    171 80050055 1002
+    172 80050056 1002
+    173 80050057 1002
+    174 80050058 1002
+    175 80050055 1001
+    176 80050056 1001
+    177 80050057 1001
+    178 80050058 1001
+    179 80050056 1003
+    180 8005005a 1002
+    181 8005005b 1002
+    182 8005005a 1001
+    183 8005005b 1001
+    184 8005005b 1003
+    185 8005005c 1002
+    186 8005005d 1002
+    187 8005005e 1002
+    188 8005005f 1002
+    189 8005005c 1001
+    190 8005005d 1001
+    191 8005005e 1001
+    192 8005005f 1001
+    193 8005005d 1003
+    194 80050061 1002
+    195 80050062 1002
+    196 80050061 1001
+    197 80050062 1001
+    198 80050062 1003
+    199 80050063 1002
+    200 80050064 1002
+    201 80050065 1002
+    202 80050066 1002
+    203 80050063 1001
+    204 80050064 1001
+    205 80050065 1001
+    206 80050066 1001
+    207 80050064 1003
+    208 80050068 1002
+    209 80050069 1002
+    210 80050068 1001
+    211 80050069 1001
+    212 80050069 1003
+}
+AddGroup
+
+Param.h.v.=00010010
+AddParam
+
+Param.h.v.=00010011
+AddParam
+
+Param.h.v.=00010012
+AddParam
+
+Param.h.v.=00010020
+Param.val=1.00000000000000000000
+AddParam
+
+Param.h.v.=00010021
+AddParam
+
+Param.h.v.=00010022
+AddParam
+
+Param.h.v.=00010023
+AddParam
+
+Param.h.v.=00020010
+AddParam
+
+Param.h.v.=00020011
+AddParam
+
+Param.h.v.=00020012
+AddParam
+
+Param.h.v.=00020020
+Param.val=0.50000000000000000000
+AddParam
+
+Param.h.v.=00020021
+Param.val=0.50000000000000000000
+AddParam
+
+Param.h.v.=00020022
+Param.val=0.50000000000000000000
+AddParam
+
+Param.h.v.=00020023
+Param.val=0.50000000000000000000
+AddParam
+
+Param.h.v.=00030010
+AddParam
+
+Param.h.v.=00030011
+AddParam
+
+Param.h.v.=00030012
+AddParam
+
+Param.h.v.=00030020
+Param.val=0.50000000000000000000
+AddParam
+
+Param.h.v.=00030021
+Param.val=-0.50000000000000000000
+AddParam
+
+Param.h.v.=00030022
+Param.val=-0.50000000000000000000
+AddParam
+
+Param.h.v.=00030023
+Param.val=-0.50000000000000000000
+AddParam
+
+Param.h.v.=00040010
+AddParam
+
+Param.h.v.=00040011
+AddParam
+
+Param.h.v.=00040040
+Param.val=24.00000000000000000000
+AddParam
+
+Param.h.v.=00050010
+AddParam
+
+Param.h.v.=00050011
+AddParam
+
+Param.h.v.=00050040
+Param.val=22.00000000000000000000
+AddParam
+
+Param.h.v.=00060010
+Param.val=-40.00000000000000000000
+AddParam
+
+Param.h.v.=00060011
+AddParam
+
+Param.h.v.=00060012
+AddParam
+
+Param.h.v.=00070010
+AddParam
+
+Param.h.v.=00070011
+Param.val=52.00000000000000000000
+AddParam
+
+Param.h.v.=00070040
+Param.val=2.00000000000000000000
+AddParam
+
+Param.h.v.=40000009
+Param.val=-0.15555555555555550251
+AddParam
+
+Param.h.v.=4000000c
+Param.val=0.02222222222222219878
+AddParam
+
+Param.h.v.=80030000
+AddParam
+
+Param.h.v.=80030001
+AddParam
+
+Param.h.v.=80030002
+Param.val=22.50000000000000000000
+AddParam
+
+Param.h.v.=80050000
+AddParam
+
+Param.h.v.=80050001
+AddParam
+
+Param.h.v.=80050002
+Param.val=-3.99999999999999911182
+AddParam
+
+Param.h.v.=80060000
+Param.val=10.00000000000000000000
+AddParam
+
+Param.h.v.=80060001
+AddParam
+
+Param.h.v.=80060002
+AddParam
+
+Request.h.v=00000001
+Request.type=100
+Request.group.v=00000001
+Request.construction=0
+AddRequest
+
+Request.h.v=00000002
+Request.type=100
+Request.group.v=00000001
+Request.construction=0
+AddRequest
+
+Request.h.v=00000003
+Request.type=100
+Request.group.v=00000001
+Request.construction=0
+AddRequest
+
+Request.h.v=00000004
+Request.type=400
+Request.workplane.v=80020000
+Request.group.v=00000002
+Request.construction=0
+AddRequest
+
+Request.h.v=00000005
+Request.type=400
+Request.workplane.v=80020000
+Request.group.v=00000002
+Request.construction=0
+AddRequest
+
+Request.h.v=00000006
+Request.type=101
+Request.group.v=00000003
+Request.construction=1
+AddRequest
+
+Request.h.v=00000007
+Request.type=400
+Request.workplane.v=80040000
+Request.group.v=00000004
+Request.construction=0
+AddRequest
+
+Entity.h.v=00010000
+Entity.type=10000
+Entity.construction=0
+Entity.point[0].v=00010001
+Entity.normal.v=00010020
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=00010001
+Entity.type=2000
+Entity.construction=1
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=00010020
+Entity.type=3000
+Entity.construction=0
+Entity.point[0].v=00010001
+Entity.actNormal.w=1.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=00020000
+Entity.type=10000
+Entity.construction=0
+Entity.point[0].v=00020001
+Entity.normal.v=00020020
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=00020001
+Entity.type=2000
+Entity.construction=1
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=00020020
+Entity.type=3000
+Entity.construction=0
+Entity.point[0].v=00020001
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=0.50000000000000000000
+Entity.actNormal.vz=0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=00030000
+Entity.type=10000
+Entity.construction=0
+Entity.point[0].v=00030001
+Entity.normal.v=00030020
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=00030001
+Entity.type=2000
+Entity.construction=1
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=00030020
+Entity.type=3000
+Entity.construction=0
+Entity.point[0].v=00030001
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=-0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=00040000
+Entity.type=13000
+Entity.construction=0
+Entity.point[0].v=00040001
+Entity.normal.v=00040020
+Entity.distance.v=00040040
+Entity.workplane.v=80020000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=00040001
+Entity.type=2001
+Entity.construction=0
+Entity.workplane.v=80020000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=00040020
+Entity.type=3001
+Entity.construction=0
+Entity.point[0].v=00040001
+Entity.workplane.v=80020000
+Entity.actNormal.w=1.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=00040040
+Entity.type=4000
+Entity.construction=0
+Entity.workplane.v=80020000
+Entity.actDistance=24.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=00050000
+Entity.type=13000
+Entity.construction=0
+Entity.point[0].v=00050001
+Entity.normal.v=00050020
+Entity.distance.v=00050040
+Entity.workplane.v=80020000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=00050001
+Entity.type=2001
+Entity.construction=0
+Entity.workplane.v=80020000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=00050020
+Entity.type=3001
+Entity.construction=0
+Entity.point[0].v=00050001
+Entity.workplane.v=80020000
+Entity.actNormal.w=1.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=00050040
+Entity.type=4000
+Entity.construction=0
+Entity.workplane.v=80020000
+Entity.actDistance=22.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=00060000
+Entity.type=2000
+Entity.construction=1
+Entity.actPoint.x=-40.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=00070000
+Entity.type=13000
+Entity.construction=0
+Entity.point[0].v=00070001
+Entity.normal.v=00070020
+Entity.distance.v=00070040
+Entity.workplane.v=80040000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=00070001
+Entity.type=2001
+Entity.construction=0
+Entity.workplane.v=80040000
+Entity.actPoint.x=-40.00000000000000000000
+Entity.actPoint.z=52.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=00070020
+Entity.type=3001
+Entity.construction=0
+Entity.point[0].v=00070001
+Entity.workplane.v=80040000
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=00070040
+Entity.type=4000
+Entity.construction=0
+Entity.workplane.v=80040000
+Entity.actDistance=2.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80020000
+Entity.type=10000
+Entity.construction=0
+Entity.point[0].v=80020002
+Entity.normal.v=80020001
+Entity.actVisible=0
+AddEntity
+
+Entity.h.v=80020001
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=80020002
+Entity.actNormal.w=1.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80020002
+Entity.type=2012
+Entity.construction=1
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80030001
+Entity.type=13000
+Entity.construction=0
+Entity.point[0].v=80030002
+Entity.normal.v=80030003
+Entity.distance.v=80030004
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80030002
+Entity.type=2010
+Entity.construction=0
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80030003
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=80030002
+Entity.actNormal.w=1.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80030004
+Entity.type=4001
+Entity.construction=0
+Entity.actDistance=24.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80030005
+Entity.type=13000
+Entity.construction=0
+Entity.point[0].v=80030006
+Entity.normal.v=80030007
+Entity.distance.v=80030008
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80030006
+Entity.type=2010
+Entity.construction=0
+Entity.actPoint.z=45.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80030007
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=80030006
+Entity.actNormal.w=1.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80030008
+Entity.type=4001
+Entity.construction=0
+Entity.actDistance=24.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80030009
+Entity.type=11000
+Entity.construction=0
+Entity.point[0].v=80030006
+Entity.point[1].v=80030002
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8003000a
+Entity.type=13000
+Entity.construction=0
+Entity.point[0].v=8003000b
+Entity.normal.v=8003000c
+Entity.distance.v=8003000d
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8003000b
+Entity.type=2010
+Entity.construction=0
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8003000c
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=8003000b
+Entity.actNormal.w=1.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8003000d
+Entity.type=4001
+Entity.construction=0
+Entity.actDistance=22.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8003000e
+Entity.type=13000
+Entity.construction=0
+Entity.point[0].v=8003000f
+Entity.normal.v=80030010
+Entity.distance.v=80030011
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8003000f
+Entity.type=2010
+Entity.construction=0
+Entity.actPoint.z=45.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80030010
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=8003000f
+Entity.actNormal.w=1.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80030011
+Entity.type=4001
+Entity.construction=0
+Entity.actDistance=22.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80030012
+Entity.type=11000
+Entity.construction=0
+Entity.point[0].v=8003000f
+Entity.point[1].v=8003000b
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80030015
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=80030016
+Entity.actNormal.w=1.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80030016
+Entity.type=2010
+Entity.construction=1
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80030017
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=80030018
+Entity.actNormal.w=1.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80030018
+Entity.type=2010
+Entity.construction=1
+Entity.actPoint.z=45.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80030019
+Entity.type=11000
+Entity.construction=1
+Entity.point[0].v=80030018
+Entity.point[1].v=80030016
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8003001a
+Entity.type=5000
+Entity.construction=0
+Entity.point[0].v=80030018
+Entity.actPoint.z=45.00000000000000000000
+Entity.actNormal.vz=1.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8003001b
+Entity.type=5000
+Entity.construction=0
+Entity.point[0].v=80030016
+Entity.actNormal.vz=1.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80040000
+Entity.type=10000
+Entity.construction=0
+Entity.point[0].v=80040002
+Entity.normal.v=80040001
+Entity.actVisible=0
+AddEntity
+
+Entity.h.v=80040001
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=80040002
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80040002
+Entity.type=2012
+Entity.construction=1
+Entity.actPoint.x=-40.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80050001
+Entity.type=13000
+Entity.construction=0
+Entity.point[0].v=80050002
+Entity.normal.v=80050003
+Entity.distance.v=80050004
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80050002
+Entity.type=2010
+Entity.construction=0
+Entity.actPoint.x=-40.00000000000000000000
+Entity.actPoint.z=52.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80050003
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=80050002
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80050004
+Entity.type=4001
+Entity.construction=0
+Entity.actDistance=2.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80050006
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=80050007
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80050007
+Entity.type=2010
+Entity.construction=1
+Entity.actPoint.x=-40.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80050008
+Entity.type=13000
+Entity.construction=0
+Entity.point[0].v=80050009
+Entity.normal.v=8005000a
+Entity.distance.v=8005000b
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80050009
+Entity.type=2010
+Entity.construction=0
+Entity.actPoint.x=-40.00000000000000000000
+Entity.actPoint.z=44.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8005000a
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=80050009
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8005000b
+Entity.type=4001
+Entity.construction=0
+Entity.actDistance=2.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8005000d
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=8005000e
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8005000e
+Entity.type=2010
+Entity.construction=1
+Entity.actPoint.x=-40.00000000000000000000
+Entity.actPoint.z=-7.99999999999999822364
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8005000f
+Entity.type=13000
+Entity.construction=0
+Entity.point[0].v=80050010
+Entity.normal.v=80050011
+Entity.distance.v=80050012
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80050010
+Entity.type=2010
+Entity.construction=0
+Entity.actPoint.x=-40.00000000000000000000
+Entity.actPoint.z=20.00000000000000710543
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80050011
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=80050010
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80050012
+Entity.type=4001
+Entity.construction=0
+Entity.actDistance=2.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80050014
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=80050015
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80050015
+Entity.type=2010
+Entity.construction=1
+Entity.actPoint.x=-40.00000000000000000000
+Entity.actPoint.z=-31.99999999999999289457
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80050016
+Entity.type=13000
+Entity.construction=0
+Entity.point[0].v=80050017
+Entity.normal.v=80050018
+Entity.distance.v=80050019
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80050017
+Entity.type=2010
+Entity.construction=0
+Entity.actPoint.x=-40.00000000000000000000
+Entity.actPoint.z=36.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80050018
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=80050017
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80050019
+Entity.type=4001
+Entity.construction=0
+Entity.actDistance=2.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8005001b
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=8005001c
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8005001c
+Entity.type=2010
+Entity.construction=1
+Entity.actPoint.x=-40.00000000000000000000
+Entity.actPoint.z=-15.99999999999999644729
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8005001d
+Entity.type=13000
+Entity.construction=0
+Entity.point[0].v=8005001e
+Entity.normal.v=8005001f
+Entity.distance.v=80050020
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8005001e
+Entity.type=2010
+Entity.construction=0
+Entity.actPoint.x=-40.00000000000000000000
+Entity.actPoint.z=28.00000000000000710543
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8005001f
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=8005001e
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80050020
+Entity.type=4001
+Entity.construction=0
+Entity.actDistance=2.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80050022
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=80050023
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80050023
+Entity.type=2010
+Entity.construction=1
+Entity.actPoint.x=-40.00000000000000000000
+Entity.actPoint.z=-23.99999999999999289457
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060001
+Entity.type=13000
+Entity.construction=0
+Entity.point[0].v=80060002
+Entity.normal.v=80060003
+Entity.distance.v=80060004
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060002
+Entity.type=2010
+Entity.construction=0
+Entity.actPoint.x=-40.00000000000000000000
+Entity.actPoint.z=52.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060003
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=80060002
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060004
+Entity.type=4001
+Entity.construction=0
+Entity.actDistance=2.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060005
+Entity.type=13000
+Entity.construction=0
+Entity.point[0].v=80060006
+Entity.normal.v=80060007
+Entity.distance.v=80060008
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060006
+Entity.type=2010
+Entity.construction=0
+Entity.actPoint.x=-20.00000000000000000000
+Entity.actPoint.z=52.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060007
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=80060006
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060008
+Entity.type=4001
+Entity.construction=0
+Entity.actDistance=2.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060009
+Entity.type=11000
+Entity.construction=0
+Entity.point[0].v=80060006
+Entity.point[1].v=80060002
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8006000a
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=8006000b
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8006000b
+Entity.type=2010
+Entity.construction=1
+Entity.actPoint.x=-40.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8006000c
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=8006000d
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8006000d
+Entity.type=2010
+Entity.construction=1
+Entity.actPoint.x=-20.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8006000e
+Entity.type=11000
+Entity.construction=1
+Entity.point[0].v=8006000d
+Entity.point[1].v=8006000b
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8006000f
+Entity.type=13000
+Entity.construction=0
+Entity.point[0].v=80060010
+Entity.normal.v=80060011
+Entity.distance.v=80060012
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060010
+Entity.type=2010
+Entity.construction=0
+Entity.actPoint.x=-40.00000000000000000000
+Entity.actPoint.z=44.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060011
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=80060010
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060012
+Entity.type=4001
+Entity.construction=0
+Entity.actDistance=2.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060013
+Entity.type=13000
+Entity.construction=0
+Entity.point[0].v=80060014
+Entity.normal.v=80060015
+Entity.distance.v=80060016
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060014
+Entity.type=2010
+Entity.construction=0
+Entity.actPoint.x=-20.00000000000000000000
+Entity.actPoint.z=44.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060015
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=80060014
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060016
+Entity.type=4001
+Entity.construction=0
+Entity.actDistance=2.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060017
+Entity.type=11000
+Entity.construction=0
+Entity.point[0].v=80060014
+Entity.point[1].v=80060010
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060018
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=80060019
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060019
+Entity.type=2010
+Entity.construction=1
+Entity.actPoint.x=-40.00000000000000000000
+Entity.actPoint.z=-7.99999999999999822364
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8006001a
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=8006001b
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8006001b
+Entity.type=2010
+Entity.construction=1
+Entity.actPoint.x=-20.00000000000000000000
+Entity.actPoint.z=-7.99999999999999822364
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8006001c
+Entity.type=11000
+Entity.construction=1
+Entity.point[0].v=8006001b
+Entity.point[1].v=80060019
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8006001d
+Entity.type=13000
+Entity.construction=0
+Entity.point[0].v=8006001e
+Entity.normal.v=8006001f
+Entity.distance.v=80060020
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8006001e
+Entity.type=2010
+Entity.construction=0
+Entity.actPoint.x=-40.00000000000000000000
+Entity.actPoint.z=20.00000000000000710543
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8006001f
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=8006001e
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060020
+Entity.type=4001
+Entity.construction=0
+Entity.actDistance=2.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060021
+Entity.type=13000
+Entity.construction=0
+Entity.point[0].v=80060022
+Entity.normal.v=80060023
+Entity.distance.v=80060024
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060022
+Entity.type=2010
+Entity.construction=0
+Entity.actPoint.x=-20.00000000000000000000
+Entity.actPoint.z=20.00000000000000710543
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060023
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=80060022
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060024
+Entity.type=4001
+Entity.construction=0
+Entity.actDistance=2.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060025
+Entity.type=11000
+Entity.construction=0
+Entity.point[0].v=80060022
+Entity.point[1].v=8006001e
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060026
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=80060027
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060027
+Entity.type=2010
+Entity.construction=1
+Entity.actPoint.x=-40.00000000000000000000
+Entity.actPoint.z=-31.99999999999999289457
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060028
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=80060029
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060029
+Entity.type=2010
+Entity.construction=1
+Entity.actPoint.x=-20.00000000000000000000
+Entity.actPoint.z=-31.99999999999999289457
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8006002a
+Entity.type=11000
+Entity.construction=1
+Entity.point[0].v=80060029
+Entity.point[1].v=80060027
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8006002b
+Entity.type=5000
+Entity.construction=0
+Entity.point[0].v=80060047
+Entity.actPoint.x=-20.00000000000000000000
+Entity.actPoint.z=-23.99999999999999289457
+Entity.actNormal.vx=-1.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8006002c
+Entity.type=5000
+Entity.construction=0
+Entity.point[0].v=80060045
+Entity.actPoint.x=-40.00000000000000000000
+Entity.actPoint.z=-23.99999999999999289457
+Entity.actNormal.vx=-1.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8006002d
+Entity.type=13000
+Entity.construction=0
+Entity.point[0].v=8006002e
+Entity.normal.v=8006002f
+Entity.distance.v=80060030
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8006002e
+Entity.type=2010
+Entity.construction=0
+Entity.actPoint.x=-40.00000000000000000000
+Entity.actPoint.z=36.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8006002f
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=8006002e
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060030
+Entity.type=4001
+Entity.construction=0
+Entity.actDistance=2.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060031
+Entity.type=13000
+Entity.construction=0
+Entity.point[0].v=80060032
+Entity.normal.v=80060033
+Entity.distance.v=80060034
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060032
+Entity.type=2010
+Entity.construction=0
+Entity.actPoint.x=-20.00000000000000000000
+Entity.actPoint.z=36.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060033
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=80060032
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060034
+Entity.type=4001
+Entity.construction=0
+Entity.actDistance=2.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060035
+Entity.type=11000
+Entity.construction=0
+Entity.point[0].v=80060032
+Entity.point[1].v=8006002e
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060036
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=80060037
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060037
+Entity.type=2010
+Entity.construction=1
+Entity.actPoint.x=-40.00000000000000000000
+Entity.actPoint.z=-15.99999999999999644729
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060038
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=80060039
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060039
+Entity.type=2010
+Entity.construction=1
+Entity.actPoint.x=-20.00000000000000000000
+Entity.actPoint.z=-15.99999999999999644729
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8006003a
+Entity.type=11000
+Entity.construction=1
+Entity.point[0].v=80060039
+Entity.point[1].v=80060037
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8006003b
+Entity.type=13000
+Entity.construction=0
+Entity.point[0].v=8006003c
+Entity.normal.v=8006003d
+Entity.distance.v=8006003e
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8006003c
+Entity.type=2010
+Entity.construction=0
+Entity.actPoint.x=-40.00000000000000000000
+Entity.actPoint.z=28.00000000000000710543
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8006003d
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=8006003c
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8006003e
+Entity.type=4001
+Entity.construction=0
+Entity.actDistance=2.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=8006003f
+Entity.type=13000
+Entity.construction=0
+Entity.point[0].v=80060040
+Entity.normal.v=80060041
+Entity.distance.v=80060042
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060040
+Entity.type=2010
+Entity.construction=0
+Entity.actPoint.x=-20.00000000000000000000
+Entity.actPoint.z=28.00000000000000710543
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060041
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=80060040
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060042
+Entity.type=4001
+Entity.construction=0
+Entity.actDistance=2.00000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060043
+Entity.type=11000
+Entity.construction=0
+Entity.point[0].v=80060040
+Entity.point[1].v=8006003c
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060044
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=80060045
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060045
+Entity.type=2010
+Entity.construction=1
+Entity.actPoint.x=-40.00000000000000000000
+Entity.actPoint.z=-23.99999999999999289457
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060046
+Entity.type=3010
+Entity.construction=0
+Entity.point[0].v=80060047
+Entity.actNormal.w=0.50000000000000000000
+Entity.actNormal.vx=0.50000000000000000000
+Entity.actNormal.vy=-0.50000000000000000000
+Entity.actNormal.vz=-0.50000000000000000000
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060047
+Entity.type=2010
+Entity.construction=1
+Entity.actPoint.x=-20.00000000000000000000
+Entity.actPoint.z=-23.99999999999999289457
+Entity.actVisible=1
+AddEntity
+
+Entity.h.v=80060048
+Entity.type=11000
+Entity.construction=1
+Entity.point[0].v=80060047
+Entity.point[1].v=80060045
+Entity.actVisible=1
+AddEntity
+
+Constraint.h.v=00000001
+Constraint.type=20
+Constraint.group.v=00000002
+Constraint.workplane.v=80020000
+Constraint.ptA.v=00040001
+Constraint.ptB.v=80020002
+Constraint.other=0
+Constraint.other2=0
+Constraint.reference=0
+AddConstraint
+
+Constraint.h.v=00000002
+Constraint.type=20
+Constraint.group.v=00000002
+Constraint.workplane.v=80020000
+Constraint.ptA.v=00050001
+Constraint.ptB.v=00040001
+Constraint.other=0
+Constraint.other2=0
+Constraint.reference=0
+AddConstraint
+
+Constraint.h.v=00000003
+Constraint.type=90
+Constraint.group.v=00000002
+Constraint.workplane.v=80020000
+Constraint.valA=44.00000000000000000000
+Constraint.entityA.v=00050000
+Constraint.other=0
+Constraint.other2=0
+Constraint.reference=0
+AddConstraint
+
+Constraint.h.v=00000004
+Constraint.type=90
+Constraint.group.v=00000002
+Constraint.workplane.v=80020000
+Constraint.valA=48.00000000000000000000
+Constraint.entityA.v=00040000
+Constraint.other=0
+Constraint.other2=0
+Constraint.reference=0
+Constraint.disp.offset.x=83.13095703125000568434
+Constraint.disp.offset.y=-0.41911621093749462652
+AddConstraint
+
+Constraint.h.v=00000005
+Constraint.type=30
+Constraint.group.v=00000003
+Constraint.valA=45.00000000000000000000
+Constraint.ptA.v=80030006
+Constraint.ptB.v=80030002
+Constraint.other=0
+Constraint.other2=0
+Constraint.reference=0
+Constraint.disp.offset.x=2.55733771796146580613
+Constraint.disp.offset.y=2.16233421902192413100
+AddConstraint
+
+Constraint.h.v=00000006
+Constraint.type=41
+Constraint.group.v=00000003
+Constraint.ptA.v=00060000
+Constraint.entityA.v=00030000
+Constraint.other=0
+Constraint.other2=0
+Constraint.reference=0
+AddConstraint
+
+Constraint.h.v=00000007
+Constraint.type=41
+Constraint.group.v=00000003
+Constraint.ptA.v=00060000
+Constraint.entityA.v=00010000
+Constraint.other=0
+Constraint.other2=0
+Constraint.reference=0
+AddConstraint
+
+Constraint.h.v=00000008
+Constraint.type=31
+Constraint.group.v=00000003
+Constraint.valA=-40.00000000000000000000
+Constraint.ptA.v=00060000
+Constraint.entityA.v=00020000
+Constraint.other=0
+Constraint.other2=0
+Constraint.reference=0
+AddConstraint
+
+Constraint.h.v=00000009
+Constraint.type=42
+Constraint.group.v=00000004
+Constraint.workplane.v=80040000
+Constraint.valP.v=40000009
+Constraint.ptA.v=00070001
+Constraint.entityA.v=80030009
+Constraint.other=0
+Constraint.other2=0
+Constraint.reference=0
+AddConstraint
+
+Constraint.h.v=0000000a
+Constraint.type=30
+Constraint.group.v=00000004
+Constraint.workplane.v=80040000
+Constraint.valA=7.00000000000000000000
+Constraint.ptA.v=00070001
+Constraint.ptB.v=80030006
+Constraint.other=0
+Constraint.other2=0
+Constraint.reference=0
+Constraint.disp.offset.y=-5.78703703703703808969
+AddConstraint
+
+Constraint.h.v=0000000b
+Constraint.type=90
+Constraint.group.v=00000004
+Constraint.workplane.v=80040000
+Constraint.valA=4.00000000000000000000
+Constraint.entityA.v=00070000
+Constraint.other=0
+Constraint.other2=0
+Constraint.reference=0
+Constraint.disp.offset.y=21.47145232055413544003
+Constraint.disp.offset.z=7.25182240882528272863
+AddConstraint
+
+Constraint.h.v=0000000c
+Constraint.type=42
+Constraint.group.v=00000005
+Constraint.workplane.v=80040000
+Constraint.valP.v=4000000c
+Constraint.ptA.v=80050009
+Constraint.entityA.v=80030009
+Constraint.other=0
+Constraint.other2=0
+Constraint.reference=0
+AddConstraint
+
+Constraint.h.v=0000000d
+Constraint.type=30
+Constraint.group.v=00000005
+Constraint.workplane.v=80040000
+Constraint.valA=8.00000000000000000000
+Constraint.ptA.v=80050009
+Constraint.ptB.v=80050002
+Constraint.other=0
+Constraint.other2=0
+Constraint.reference=0
+Constraint.disp.offset.y=-6.94444444444444553000
+AddConstraint
+
+Constraint.h.v=0000000e
+Constraint.type=30
+Constraint.group.v=00000006
+Constraint.valA=20.00000000000000000000
+Constraint.ptA.v=80060006
+Constraint.ptB.v=80060002
+Constraint.other=0
+Constraint.other2=0
+Constraint.reference=0
+Constraint.disp.offset.y=4.72090472659388371568
+Constraint.disp.offset.z=-0.98481597192639169780
+AddConstraint
+
