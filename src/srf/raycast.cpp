@@ -804,7 +804,10 @@ bool SShell::ClassifyEdge(Class *indir, Class *outdir,
                     *indir  = Class::SURF_OUTSIDE;
                     *outdir = Class::SURF_OUTSIDE;
                 }
-                onEdge = si->onEdge;
+                // The pwl trim of a hole lies inside the exact curve, so a hit
+                // just inside the trim is as uncertain as a near miss.
+                onEdge = si->onEdge || (cnt < 5 && si->srf->bsp &&
+                    si->srf->bsp->MinimumDistanceToEdge(si->pinter, si->srf) <= SS.ChordTolMm());
             }
         }
         l.Clear();
