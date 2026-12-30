@@ -369,7 +369,8 @@ void SSurface::AllPointsIntersecting(Vector a, Vector b,
         // got a point on its rim instead. Allow the chord tolerance, since the
         // face that meets us at the rim is trimmed by a pwl curve, and a ray
         // might go between that and the rim.
-        if(pxyz.DistanceToLine(a, ba) > SS.ChordTolMm() + LENGTH_EPS) continue;
+        double offLine = pxyz.DistanceToLine(a, ba);
+        if(offLine > SS.ChordTolMm() + LENGTH_EPS) continue;
 
         // And that it lies inside our trim region
         Point2d dummy = { 0, 0 };
@@ -395,7 +396,7 @@ void SSurface::AllPointsIntersecting(Vector a, Vector b,
         si.pinter = puv;
         si.srf = this;
         si.onEdge = (c != SBspUv::Class::INSIDE);
-        si.nearMiss = miss;
+        si.nearMiss = miss || offLine > LENGTH_EPS;
         l->Add(&si);
     }
 

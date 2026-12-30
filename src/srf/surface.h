@@ -259,7 +259,7 @@ public:
     Point2d     pinter;
     Vector      surfNormal;     // of the intersecting surface, at pinter
     bool        onEdge;         // pinter is on edge of trim poly
-    bool        nearMiss;       // pinter is just outside the trim poly
+    bool        nearMiss;       // pinter is just outside the trim poly or patch
 };
 
 // A point where a march along the intersection of two surfaces may start or
