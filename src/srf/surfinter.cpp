@@ -73,6 +73,33 @@ static bool SharePwlBetween(SCurve *on, Vector a, Vector b, List<SCurvePt> *pts)
 }
 
 //-----------------------------------------------------------------------------
+// Find an exact trim curve of srf, from the shell sh, that all of the points
+// lie on. If the piece from the first point to the last is straight, then don't;
+// near where surfaces are tangent, we may march along a tiny piece that isn't a
+// real intersection, and its ends shouldn't be added to the trim curve.
+//-----------------------------------------------------------------------------
+static SCurve *FindExactTrimAlong(SSurface *srf, SShell *sh, const std::vector<Vector> &pts) {
+    for(SCurve &sc : sh->curve) {
+        if(!sc.isExact) continue;
+        if((sc.surfA != srf->h) && (sc.surfB != srf->h)) continue;
+
+        bool on = true;
+        double t = 0, t0 = 0;
+        for(size_t i = 0; on && i < pts.size(); i++) {
+            sc.exact.ClosestPointTo(pts[i], &t, /*mustConverge=*/false);
+            if(i == 0) t0 = t;
+            on = t > -LENGTH_EPS && t < 1 + LENGTH_EPS && sc.exact.PointAt(t).Equals(pts[i]);
+        }
+        if(!on) continue;
+
+        Vector mid = sc.exact.PointAt((t0 + t) / 2);
+        if(mid.DistanceToLine(pts.front(), pts.back().Minus(pts.front())) < LENGTH_EPS) continue;
+        return &sc;
+    }
+    return NULL;
+}
+
+//-----------------------------------------------------------------------------
 // We marched along the curve where srf, from the shell sh, and srfB intersect;
 // its pwl is pts. If srf already has a marched trim curve that passes through
 // both ends and lies on srfB, as where srfB is coincident with the surface that
@@ -84,6 +111,18 @@ static bool FollowMarchedCurve(SSurface *srf, SShell *sh, SSurface *srfB, SShell
 {
     Vector a = pts->First()->p,
            b = pts->Last()->p;
+    std::vector<Vector> marched;
+    for(SCurvePt &pt : *pts) marched.push_back(pt.p);
+    SCurve *along = FindExactTrimAlong(srf, sh, marched);
+    if(along) {
+        bool shared;
+#pragma omp critical(into)
+        {
+            shared = SharePwlBetween(into->curve.FindByIdNoOops(along->newH), a, b, pts);
+        }
+        if(shared) return true;
+    }
+
     for(SCurve &sc : sh->curve) {
         if(sc.isExact) continue;
         if((sc.surfA != srf->h) && (sc.surfB != srf->h)) continue;
@@ -125,6 +164,15 @@ void SSurface::AddExactIntersectionCurve(SBezier *sb, SSurface *srfB,
                                          SShell *agnstA, SShell *agnstB, SShell *into,
                                          hSCurve onCurve)
 {
+    if(onCurve.v == 0) {
+        // It may be a piece of a trim curve that we already have.
+        std::vector<Vector> pts;
+        for(int i = 0; i <= 4; i++) pts.push_back(sb->PointAt(i / 4.0));
+        SCurve *along = FindExactTrimAlong(this, agnstA, pts);
+        if(!along) along = FindExactTrimAlong(srfB, agnstB, pts);
+        if(along) onCurve = along->newH;
+    }
+
     SCurve sc = {};
     // Important to keep the order of (surfA, surfB) consistent; when we later
     // rewrite the identifiers, we rewrite surfA from A and surfB from B.
