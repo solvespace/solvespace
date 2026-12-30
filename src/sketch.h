@@ -178,6 +178,49 @@ struct LinkValue {
 // The values given to a linked sketch's parameters, in order of name
 using LinkValues = std::vector<LinkValue>;
 
+enum class LoftEndCondition : uint32_t {
+    FREE              = 0,
+    NORMAL_TO_PROFILE = 1,
+    DIRECTION_VECTOR  = 2,
+    TANGENT_TO_FACE   = 3,
+};
+
+enum class LoftPathMode : uint32_t {
+    NONE        = 0,
+    GUIDE_RAILS = 1,
+    CENTERLINE  = 2,
+};
+
+enum class LoftError : uint32_t {
+    NONE                 = 0,
+    TOO_FEW_SECTIONS     = 1,
+    INVALID_SECTION      = 2,
+    TOPOLOGY_MISMATCH    = 3,
+    APEX_WITH_HOLES      = 4,
+    APEX_NOT_AT_END      = 5,
+    CLOSED_TOO_FEW       = 6,
+    CLOSED_WITH_APEX     = 7,
+    RAIL_INVALID_CHAIN   = 8,
+    RAIL_DOES_NOT_PIERCE = 9,
+    CENTERLINE_INVALID   = 10,
+    CONNECTOR_INVALID    = 11,
+};
+
+struct LoftSection {
+    hGroup  group;      // Sketch group supplying planar profile (0 if apex point)
+    hEntity point;      // Datum point for start/end apex (when group.v == 0)
+    int     seamShift;  // Manual seam rotation offset for twist control
+    bool    reverse;    // Manual winding flip override
+};
+
+struct LoftGuideRail {
+    std::vector<hEntity> curves; // Ordered curve entities forming one guide rail
+};
+
+struct LoftConnector {
+    std::vector<hEntity> points; // One vertex per sketch section pinning correspondence
+};
+
 class Group {
 public:
     static const hGroup     HGROUP_REFERENCES;
@@ -200,6 +243,7 @@ public:
         LATHE                         = 5101,
         REVOLVE                       = 5102,
         HELIX                         = 5103,
+        LOFT                          = 5104,
         ROTATE                        = 5200,
         TRANSLATE                     = 5201,
         LINKED                        = 5300
@@ -253,7 +297,10 @@ public:
         ONE_SIDED                  = 7000,
         TWO_SIDED                  = 7001,
         ONE_SKEWED                 = 7004,
-        TWO_SKEWED                 = 7005
+        TWO_SKEWED                 = 7005,
+        // For lofts
+        LOFT_SMOOTH                = 7100,
+        LOFT_RULED                 = 7101
     };
     Group::Subtype subtype;
 
@@ -268,6 +315,30 @@ public:
         bool        negateU;
         bool        negateV;
     } predef;
+
+    // Loft configuration (persisted when non-empty/non-default).
+    std::vector<LoftSection>    loftSections;
+    bool                        loftClosed;
+    LoftPathMode                loftPathMode;
+    std::vector<LoftGuideRail>  loftGuides;
+    std::vector<hEntity>        loftCenterline;
+    int                         loftCenterlineSections;
+    std::vector<LoftConnector>  loftConnectors;
+    LoftEndCondition            loftStartCond;
+    LoftEndCondition            loftEndCond;
+    hEntity                     loftStartDir;
+    hEntity                     loftEndDir;
+    double                      loftStartWeight;
+    double                      loftEndWeight;
+
+    // Loft runtime diagnostics & connector previews (rebuilt on regen, not saved).
+    struct {
+        LoftError   how;
+        std::string detail;
+        Vector      errorPointAt;
+        bool        hasErrorPoint;
+    }                           loftError;
+    std::vector<std::vector<Vector>> loftConnectorPreview;
 
     SPolygon                polyLoops;
     SBezierLoopSetSet       bezierLoops;
@@ -342,6 +413,9 @@ public:
         REMAP_PT_TO_ARC    = 1008,
         REMAP_PT_TO_NORMAL = 1009,
         REMAP_LATHE_ARC_CENTER = 1010,
+        REMAP_LOFT_START   = 1011,
+        REMAP_LOFT_END     = 1012,
+        REMAP_LOFT_SIDE_FACE = 1013,
     };
     hEntity Remap(hEntity in, int copyNumber);
     void MakeExtrusionLines(Sketch *sketch, EntityList *el, hEntity in);
@@ -350,6 +424,7 @@ public:
     void MakeLatheSurfacesSelectable(Sketch *sketch, EntityList *el, hEntity in, Vector axis);
     void MakeRevolveEndFaces(Sketch *sketch, EntityList *el, hEntity pt, int ai, int af);
     void MakeExtrusionTopBottomFaces(Sketch *sketch, EntityList *el, hEntity pt);
+    void MakeLoftFaces(Sketch *sketch, EntityList *el);
     void CopyEntity(Sketch *sketch, EntityList *el,
                     Entity *ep, int timesApplied, int remap,
                     hParam dx, hParam dy, hParam dz,
@@ -384,6 +459,7 @@ public:
     void Draw(Canvas *canvas);
     void DrawPolyError(Canvas *canvas);
     void DrawFilledPaths(Canvas *canvas);
+    void DrawLoftOverlays(Canvas *canvas);
     void DrawContourAreaLabels(Canvas *canvas);
     bool ShouldDrawExploded() const;
 

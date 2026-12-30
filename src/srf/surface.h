@@ -346,6 +346,7 @@ public:
     void BlendRowOrCol(bool row, int this_ij, SSurface *a, int a_ij,
                                               SSurface *b, int b_ij);
     double DepartureFromCoplanar() const;
+    bool IsPlanar() const;
     void SplitInHalf(bool byU, SSurface *sa, SSurface *sb);
     void AllPointsIntersecting(Vector a, Vector b,
                                List<SInter> *l,
@@ -427,6 +428,7 @@ public:
     void MakeFromHelicalRevolutionOf(SBezierLoopSet *sbls, Vector pt, Vector axis, RgbaColor color,
                                      Sketch *sketch, Group *group, double angles, double anglef,
                                      double dists, double distf);
+    void MakeFromLoftOf(Sketch *sketch, Group *group);
     void MakeFirstOrderRevolvedSurfaces(Vector pt, Vector axis, int i0);
     void MakeFromUnionOf(SShell *a, SShell *b);
     void MakeFromDifferenceOf(SShell *a, SShell *b);

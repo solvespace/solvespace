@@ -33,8 +33,8 @@ void SolveSpaceUI::UndoRedo() {
 }
 
 void SolveSpaceUI::UndoEnableMenus() {
-    SS.GW.undoMenuItem->SetEnabled(undo.cnt > 0);
-    SS.GW.redoMenuItem->SetEnabled(redo.cnt > 0);
+    if(SS.GW.undoMenuItem) SS.GW.undoMenuItem->SetEnabled(undo.cnt > 0);
+    if(SS.GW.redoMenuItem) SS.GW.redoMenuItem->SetEnabled(redo.cnt > 0);
 }
 
 void SolveSpaceUI::PushFromCurrentOnto(UndoStack *uk) {
@@ -59,6 +59,8 @@ void SolveSpaceUI::PushFromCurrentOnto(UndoStack *uk) {
         dest.bezierLoops = {};
         dest.bezierOpens = {};
         dest.polyError = {};
+        dest.loftError = {};
+        dest.loftConnectorPreview.clear();
         dest.thisMesh = {};
         dest.runningMesh = {};
         dest.thisShell = {};
@@ -113,6 +115,7 @@ void SolveSpaceUI::PopOntoCurrentFrom(UndoStack *uk) {
     // And then do a shallow copy of the state from the undo list
     ut->group.MoveSelfInto(&(SK.group));
     for(auto &gh : ut->groupOrder) { SK.groupOrder.Add(&gh); }
+    ut->groupOrder.Clear();
     ut->request.MoveSelfInto(&(SK.request));
     ut->constraint.MoveSelfInto(&(SK.constraint));
     ut->param.MoveSelfInto(&(SK.param));
@@ -145,8 +148,16 @@ void SolveSpaceUI::UndoClearStack(UndoStack *uk) {
 }
 
 void SolveSpaceUI::UndoClearState(UndoState *ut) {
-    for(auto &g : ut->group) { g.remap.clear(); }
+    for(auto &g : ut->group) {
+        g.remap.clear();
+        g.loftSections.clear();
+        g.loftGuides.clear();
+        g.loftCenterline.clear();
+        g.loftConnectors.clear();
+        g.loftConnectorPreview.clear();
+    }
     ut->group.Clear();
+    ut->groupOrder.Clear();
     ut->request.Clear();
     ut->constraint.Clear();
     ut->param.Clear();

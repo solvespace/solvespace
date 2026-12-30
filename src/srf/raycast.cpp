@@ -59,6 +59,9 @@ double SSurface::DepartureFromCoplanar() const {
 
     Vector n = ((ctrl[ia][ja].Minus(ctrl[ib][jb]))).Cross(
                 (ctrl[ia][ja].Minus(ctrl[ic][jc])));
+    if(n.Magnitude() < LENGTH_EPS * LENGTH_EPS) {
+        return 0.0;
+    }
     n = n.WithMagnitude(1);
     double d = (ctrl[ia][ja]).Dot(n);
 
@@ -73,6 +76,19 @@ double SSurface::DepartureFromCoplanar() const {
         }
     }
     return farthest;
+}
+
+bool SSurface::IsPlanar() const {
+    if(degm != 1 || degn != 1) return false;
+    Vector orig = ctrl[0][0],
+           bu   = ctrl[1][0].Minus(orig),
+           bv   = ctrl[0][1].Minus(orig);
+    // SolveSpace's planar fast paths (UV trim projection, ClosestPointTo,
+    // plane-plane clipping, and UV ear-clipping) require an affine (u, v) map,
+    // i.e., a parallelogram control net. Non-planar hyperbolic paraboloids and
+    // non-affine bilinear trapezoids must use the general curved-surface paths.
+    if(!ctrl[1][1].Equals(orig.Plus(bu).Plus(bv))) return false;
+    return bu.Cross(bv).Magnitude() > LENGTH_EPS * LENGTH_EPS;
 }
 
 void SSurface::WeightControlPoints() {
@@ -262,10 +278,10 @@ void SSurface::AllPointsIntersecting(Vector a, Vector b,
     // cases that we can quickly solve in closed form, or general numerical.
     Vector center, axis, start, finish;
     double radius;
-    if(degm == 1 && degn == 1) {
+    if(IsPlanar()) {
         // Against a plane, easy.
-        Vector n = NormalAt(0, 0).WithMagnitude(1);
-        double d = n.Dot(PointAt(0, 0));
+        Vector n = NormalAt(0.5, 0.5).WithMagnitude(1);
+        double d = n.Dot(PointAt(0.5, 0.5));
         // Trim to line segment now if requested, don't generate points that
         // would just get discarded later.
         if(!asSegment ||

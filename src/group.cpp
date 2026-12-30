@@ -7,6 +7,7 @@
 // Copyright 2008-2013 Jonathan Westhues.
 //-----------------------------------------------------------------------------
 #include "solvespace.h"
+#include "srf/loft.h"
 
 namespace SolveSpace {
 
@@ -35,6 +36,12 @@ void Group::Clear() {
     impEntity.Clear();
     // remap is the only one that doesn't get recreated when we regen
     remap.clear();
+    loftSections.clear();
+    loftGuides.clear();
+    loftCenterline.clear();
+    loftConnectors.clear();
+    loftConnectorPreview.clear();
+    loftError = {};
 }
 
 void Group::AddParam(ParamList *param, hParam hp, double v) {
@@ -263,6 +270,93 @@ void Group::MenuGroup(Command id, Platform::Path linkFile) {
             g.subtype = Subtype::ONE_SIDED;
             g.name    = C_("group-name", "helix");
             break;
+
+        case Command::GROUP_LOFT: {
+            g.type = Type::LOFT;
+            g.subtype = Subtype::LOFT_SMOOTH;
+            g.name = C_("group-name", "loft");
+            g.loftStartWeight = 1.0;
+            g.loftEndWeight = 1.0;
+
+            int activeOrder = SK.GetGroup(SS.GW.activeGroup)->order;
+
+            // Fast path: extract distinct eligible planar sketch groups (or datum
+            // points) in exact user selection order.
+            for(int i = 0; i < SS.GW.selection.n; i++) {
+                hEntity he = SS.GW.selection[i].entity;
+                if(he.v == 0) continue;
+                Entity *e = SK.entity.FindByIdNoOops(he);
+                if(e == NULL) continue;
+                Group *eg = SK.group.FindByIdNoOops(e->group);
+                if(eg == NULL || eg->order > activeOrder) continue;
+
+                // Datum point in 3D or references/sketch -> apex if explicit point
+                // and no closed loops in its group, or if in a 3D sketch/references.
+                bool isSketchWithLoops = (eg->type == Group::Type::DRAWING_WORKPLANE ||
+                                          eg->type == Group::Type::TRANSLATE ||
+                                          eg->type == Group::Type::ROTATE) &&
+                                         !eg->bezierLoops.l.IsEmpty();
+
+                if(e->IsPoint() && !isSketchWithLoops) {
+                    LoftSection sec = {};
+                    sec.group = { 0 };
+                    sec.point = e->h;
+                    g.loftSections.push_back(sec);
+                } else if(eg->type == Group::Type::DRAWING_WORKPLANE ||
+                          eg->type == Group::Type::DRAWING_3D ||
+                          eg->type == Group::Type::TRANSLATE ||
+                          eg->type == Group::Type::ROTATE)
+                {
+                    if(eg->h == Group::HGROUP_REFERENCES) continue;
+                    bool already = false;
+                    for(size_t k = 0; k < g.loftSections.size(); k++) {
+                        if(g.loftSections[k].group == eg->h) {
+                            already = true;
+                            break;
+                        }
+                    }
+                    if(!already) {
+                        LoftSection sec = {};
+                        sec.group = eg->h;
+                        sec.point = Entity::NO_ENTITY;
+                        g.loftSections.push_back(sec);
+                    }
+                }
+            }
+
+            // Fallback workflow: if fewer than 2 sections were pre-selected,
+            // seed from the active sketch and the immediately preceding planar
+            // sketch group (if any), and open Property Browser for editing.
+            if(g.loftSections.size() < 2) {
+                g.loftSections.clear();
+                std::vector<hGroup> candidates;
+                for(hGroup hg : SK.groupOrder) {
+                    Group *cg = SK.GetGroup(hg);
+                    if(cg->order > activeOrder) break;
+                    if(cg->h == Group::HGROUP_REFERENCES) continue;
+                    if(cg->type == Group::Type::DRAWING_WORKPLANE &&
+                       cg->polyError.how == PolyError::GOOD &&
+                       !cg->bezierLoops.l.IsEmpty())
+                    {
+                        candidates.push_back(cg->h);
+                    }
+                }
+                if(candidates.size() >= 2) {
+                    LoftSection s0 = {}; s0.group = candidates[candidates.size() - 2];
+                    LoftSection s1 = {}; s1.group = candidates[candidates.size() - 1];
+                    g.loftSections.push_back(s0);
+                    g.loftSections.push_back(s1);
+                } else if(candidates.size() == 1) {
+                    LoftSection s0 = {}; s0.group = candidates[0];
+                    g.loftSections.push_back(s0);
+                }
+            }
+
+            if(!g.loftSections.empty() && g.loftSections[0].group.v != 0) {
+                g.opA = g.loftSections[0].group;
+            }
+            break;
+        }
 
         case Command::GROUP_ROT: {
             if(gs.points == 1 && gs.n == 1 && SS.GW.LockedInWorkplane()) {
@@ -769,6 +863,10 @@ void Group::Generate(Sketch *sketch, EntityList *entity, ParamList *param)
             }
             return;
         }
+        case Type::LOFT: {
+            MakeLoftFaces(sketch, entity);
+            return;
+        }
         case Type::LINKED:
             // The translation vector
             AddParam(param, h.param(0), gp.x);
@@ -1068,6 +1166,121 @@ void Group::MakeExtrusionTopBottomFaces(Sketch *sketch, EntityList *el, hEntity 
     en.point[0] = Remap(pt, REMAP_BOTTOM);
     en.h = Remap(Entity::NO_ENTITY, REMAP_BOTTOM);
     el->Add(&en);
+}
+
+void Group::MakeLoftFaces(Sketch *sketch, EntityList *el) {
+    if(loftSections.size() < 2) return;
+
+    auto addCapFace = [&](hGroup srcGroup, int remapKey) {
+        if(srcGroup.v == 0) return;
+        Group *src = sketch->group.FindByIdNoOops(srcGroup);
+        if(src == NULL) return;
+
+        // Find any point entity belonging to srcGroup to anchor the cap face.
+        hEntity pt = Entity::NO_ENTITY;
+        for(int i = 0; i < el->n; i++) {
+            Entity *e = &(el->Get(i));
+            if(e->group == srcGroup && e->IsPoint()) {
+                pt = e->h;
+                break;
+            }
+        }
+        if(pt == Entity::NO_ENTITY) return;
+
+        Vector n = src->polyLoops.normal;
+        if(n.Equals({0, 0, 0}) && src->type == Type::DRAWING_WORKPLANE) {
+            Entity *wp = sketch->entity.FindByIdNoOops(src->h.entity(0));
+            if(wp != NULL && wp->Normal() != NULL) {
+                n = wp->Normal()->NormalN();
+            }
+        }
+        if(n.Magnitude() < LENGTH_EPS) return;
+        n = n.WithMagnitude(1.0);
+
+        Entity en = {};
+        en.sketch = sketch;
+        en.type = Entity::Type::FACE_NORMAL_PT;
+        en.group = h;
+        en.numNormal = Quaternion::From(0, n.x, n.y, n.z);
+        en.point[0] = pt;
+        en.h = Remap(Entity::NO_ENTITY, remapKey);
+        el->Add(&en);
+    };
+
+    if(!loftClosed) {
+        addCapFace(loftSections.front().group, REMAP_LOFT_START);
+        addCapFace(loftSections.back().group,  REMAP_LOFT_END);
+    }
+
+    // Create selectable face entities for planar ruled side faces (e.g., frustum
+    // or prism sides) when not guided by rails/centerline.
+    bool isRuledMode = (subtype == Subtype::LOFT_RULED) ||
+                       (!loftClosed && loftSections.size() == 2 &&
+                        loftStartCond == LoftEndCondition::FREE &&
+                        loftEndCond == LoftEndCondition::FREE);
+    if(!isRuledMode || loftPathMode != LoftPathMode::NONE) return;
+
+    std::vector<Loft::StationData> stations;
+    if(!Loft::ExtractAndAlignStations(sketch, this, &stations)) {
+        // Clear transient error here; GenerateShellAndMesh will re-run and report.
+        loftError = {};
+        return;
+    }
+
+    bool hasStartApex = stations.front().isApex;
+    size_t spanOffset = hasStartApex ? 1 : 0;
+    std::vector<const Loft::StationData *> sketchStations;
+    for(size_t i = 0; i < stations.size(); i++) {
+        if(!stations[i].isApex) sketchStations.push_back(&stations[i]);
+    }
+    size_t K = sketchStations.size();
+    if(K < 2) return;
+
+    size_t numOuters = sketchStations[0]->outerLoops.size();
+    size_t numSpans = loftClosed ? K : (K - 1);
+    for(size_t oi = 0; oi < numOuters; oi++) {
+        std::vector<std::vector<SBezier>> chains(K);
+        for(size_t k = 0; k < K; k++) {
+            chains[k] = sketchStations[k]->outerLoops[oi].segs;
+        }
+        Loft::MakeChainsCompatible(&chains, /*closedLoop=*/true);
+
+        for(size_t k = 0; k < numSpans; k++) {
+            size_t kn = (k + 1) % K;
+            size_t spIdx = spanOffset + k;
+            for(size_t s = 0; s < chains[k].size(); s++) {
+                const SBezier &b0 = chains[k][s];
+                const SBezier &b1 = chains[kn][s];
+                if(b0.deg != 1 || b1.deg != 1 || b0.entity == 0) continue;
+
+                // Test coplanarity of the 4 corners.
+                Vector p00 = b0.ctrl[0], p10 = b0.ctrl[1],
+                       p01 = b1.ctrl[0], p11 = b1.ctrl[1];
+                Vector n = p10.Minus(p00).Cross(p01.Minus(p00));
+                if(n.Magnitude() < LENGTH_EPS * LENGTH_EPS) continue;
+                n = n.WithMagnitude(1.0);
+                if(fabs(p11.Minus(p00).Dot(n)) > LENGTH_EPS) continue;
+
+                hEntity srcEnt = { b0.entity };
+                Entity *eLine = el->FindByIdNoOops(srcEnt);
+                if(eLine == NULL || eLine->type != Entity::Type::LINE_SEGMENT) continue;
+
+                hEntity hFace = Remap(srcEnt, REMAP_LOFT_SIDE_FACE + (int)spIdx * 10000);
+                if(el->FindByIdNoOops(hFace) != NULL) continue;
+
+                Entity en = {};
+                en.sketch = sketch;
+                en.type = Entity::Type::FACE_NORMAL_PT;
+                en.group = h;
+                en.construction = eLine->construction;
+                en.style = eLine->style;
+                en.numNormal = Quaternion::From(0, n.x, n.y, n.z);
+                en.point[0] = eLine->point[0];
+                en.h = hFace;
+                el->Add(&en);
+            }
+        }
+    }
 }
 
 void Group::CopyEntity(Sketch *sketch, EntityList *el,

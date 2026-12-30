@@ -119,6 +119,7 @@ if(ENABLE_GUI OR ENABLE_CLI)
         ui.h
         render/render.h
         srf/surface.h
+        srf/loft.h
 
         bsp.cpp
         clipboard.cpp
@@ -159,6 +160,14 @@ if(ENABLE_GUI OR ENABLE_CLI)
         render/render2d.cpp
         srf/boolean.cpp
         srf/curve.cpp
+        srf/loft.cpp
+        srf/loft_align.cpp
+        srf/loft_apex.cpp
+        srf/loft_bezier.cpp
+        srf/loft_centerline.cpp
+        srf/loft_connectors.cpp
+        srf/loft_continuity.cpp
+        srf/loft_rails.cpp
         srf/merge.cpp
         srf/ratpoly.cpp
         srf/raycast.cpp

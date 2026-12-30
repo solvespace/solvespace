@@ -13,6 +13,23 @@ static int StrStartsWith(const char *str, const char *start) {
     return memcmp(str, start, strlen(start)) == 0;
 }
 
+static bool ParseHexEntityLine(const char *line, std::vector<hEntity> *out) {
+    const char *q = line;
+    while(*q == ' ' || *q == '\t' || *q == '\r' || *q == '\n') q++;
+    if(*q == '\0' || *q == '}') return false;
+    while(*q != '\0') {
+        while(*q == ' ' || *q == '\t' || *q == '\r' || *q == '\n') q++;
+        if(*q == '\0' || *q == '}') break;
+        char *end = NULL;
+        unsigned long ev = strtoul(q, &end, 16);
+        if(end == q) break;
+        hEntity he = { (uint32_t)ev };
+        out->push_back(he);
+        q = end;
+    }
+    return true;
+}
+
 //-----------------------------------------------------------------------------
 // Clear and free all the dynamic memory associated with our currently-loaded
 // sketch. This does not leave the program in an acceptable state (with the
@@ -122,6 +139,19 @@ const SolveSpaceUI::SaveTable SolveSpaceUI::SAVED[] = {
     { 'g',  "Group.remap",              'M',    &(SS.sv.g.remap)              },
     { 'g',  "Group.impFile",            'i',    NULL                          },
     { 'g',  "Group.impFileRel",         'P',    &(SS.sv.g.linkFile)           },
+    { 'g',  "Group.loftSections",           'L',    &(SS.sv.g.loftSections)           },
+    { 'g',  "Group.loftClosed",             'B',    &(SS.sv.g.loftClosed)             },
+    { 'g',  "Group.loftPathMode",           'd',    &(SS.sv.g.loftPathMode)           },
+    { 'g',  "Group.loftGuides",             'G',    &(SS.sv.g.loftGuides)             },
+    { 'g',  "Group.loftCenterline",         'E',    &(SS.sv.g.loftCenterline)         },
+    { 'g',  "Group.loftCenterlineSections", 'd',    &(SS.sv.g.loftCenterlineSections) },
+    { 'g',  "Group.loftConnectors",         'K',    &(SS.sv.g.loftConnectors)         },
+    { 'g',  "Group.loftStartCond",          'd',    &(SS.sv.g.loftStartCond)          },
+    { 'g',  "Group.loftEndCond",            'd',    &(SS.sv.g.loftEndCond)            },
+    { 'g',  "Group.loftStartDir.v",         'x',    &(SS.sv.g.loftStartDir.v)         },
+    { 'g',  "Group.loftEndDir.v",           'x',    &(SS.sv.g.loftEndDir.v)           },
+    { 'g',  "Group.loftStartWeight",        'f',    &(SS.sv.g.loftStartWeight)        },
+    { 'g',  "Group.loftEndWeight",          'f',    &(SS.sv.g.loftEndWeight)          },
 
     { 'p',  "Param.h.v.",               'x',    &(SS.sv.p.h.v)                },
     { 'p',  "Param.val",                'f',    &(SS.sv.p.val)                },
@@ -216,7 +246,11 @@ const SolveSpaceUI::SaveTable SolveSpaceUI::SAVED[] = {
 };
 
 struct SAVEDptr {
-    EntityMap      &M() { return *((EntityMap *)this); }
+    EntityMap                  &M() { return *((EntityMap *)this); }
+    std::vector<LoftSection>   &L() { return *((std::vector<LoftSection> *)this); }
+    std::vector<LoftGuideRail> &G() { return *((std::vector<LoftGuideRail> *)this); }
+    std::vector<hEntity>       &E() { return *((std::vector<hEntity> *)this); }
+    std::vector<LoftConnector> &K() { return *((std::vector<LoftConnector> *)this); }
     std::string    &S() { return *((std::string *)this); }
     Platform::Path &P() { return *((Platform::Path *)this); }
     bool      &b() { return *((bool *)this); }
@@ -236,15 +270,21 @@ void SolveSpaceUI::SaveUsingTable(const Platform::Path &filename, int type) {
         // Any items that aren't specified are assumed to be zero
         if(fmt == 'S' && p->S().empty())          continue;
         if(fmt == 'P' && p->P().IsEmpty())        continue;
+        if(fmt == 'B' && !p->b())                 continue;
         if(fmt == 'd' && p->d() == 0)             continue;
         if(fmt == 'f' && EXACT(p->f() == 0.0))    continue;
         if(fmt == 'x' && p->x() == 0)             continue;
+        if(fmt == 'L' && p->L().empty())          continue;
+        if(fmt == 'G' && p->G().empty())          continue;
+        if(fmt == 'E' && p->E().empty())          continue;
+        if(fmt == 'K' && p->K().empty())          continue;
         if(fmt == 'i')                            continue;
 
         fprintf(fh, "%s=", SAVED[i].desc);
         switch(fmt) {
             case 'S': fprintf(fh, "%s",    p->S().c_str());       break;
-            case 'b': fprintf(fh, "%d",    p->b() ? 1 : 0);       break;
+            case 'b':
+            case 'B': fprintf(fh, "%d",    p->b() ? 1 : 0);       break;
             case 'c': fprintf(fh, "%08x",  p->c().ToPackedInt()); break;
             case 'd': fprintf(fh, "%d",    p->d());               break;
             case 'f': fprintf(fh, "%.20f", p->f());               break;
@@ -270,6 +310,53 @@ void SolveSpaceUI::SaveUsingTable(const Platform::Path &filename, int type) {
                 for(const auto &it : sorted) {
                     fprintf(fh, "    %d %08x %d\n",
                             it.second.v, it.first.input.v, it.first.copyNumber);
+                }
+                fprintf(fh, "}");
+                break;
+            }
+
+            case 'L': {
+                fprintf(fh, "{\n");
+                for(const LoftSection &sec : p->L()) {
+                    fprintf(fh, "    %08x %08x %d %d\n",
+                            sec.group.v, sec.point.v, sec.seamShift, sec.reverse ? 1 : 0);
+                }
+                fprintf(fh, "}");
+                break;
+            }
+
+            case 'G': {
+                fprintf(fh, "{\n");
+                for(const LoftGuideRail &rail : p->G()) {
+                    if(rail.curves.empty()) continue;
+                    fprintf(fh, "   ");
+                    for(const hEntity &he : rail.curves) {
+                        fprintf(fh, " %08x", he.v);
+                    }
+                    fprintf(fh, "\n");
+                }
+                fprintf(fh, "}");
+                break;
+            }
+
+            case 'E': {
+                fprintf(fh, "{\n");
+                for(const hEntity &he : p->E()) {
+                    fprintf(fh, "    %08x\n", he.v);
+                }
+                fprintf(fh, "}");
+                break;
+            }
+
+            case 'K': {
+                fprintf(fh, "{\n");
+                for(const LoftConnector &conn : p->K()) {
+                    if(conn.points.empty()) continue;
+                    fprintf(fh, "   ");
+                    for(const hEntity &he : conn.points) {
+                        fprintf(fh, " %08x", he.v);
+                    }
+                    fprintf(fh, "\n");
                 }
                 fprintf(fh, "}");
                 break;
@@ -426,7 +513,8 @@ void SolveSpaceUI::LoadUsingTable(const Platform::Path &filename, char *key, cha
             unsigned int u = 0;
             switch(SAVED[i].fmt) {
                 case 'S': p->S() = val;                     break;
-                case 'b': p->b() = (atoi(val) != 0);        break;
+                case 'b':
+                case 'B': p->b() = (atoi(val) != 0);        break;
                 case 'd': p->d() = atoi(val);               break;
                 case 'f': p->f() = atof(val);               break;
                 case 'x': sscanf(val, "%x", &u); p->x()= u; break;
@@ -467,6 +555,77 @@ void SolveSpaceUI::LoadUsingTable(const Platform::Path &filename, char *key, cha
                             p->M().insert({ ek, ei });
                         } else {
                             break;
+                        }
+                    }
+                    break;
+                }
+
+                case 'L': {
+                    p->L().clear();
+                    for(;;) {
+                        char line2[1024];
+                        if(fgets(line2, (int)sizeof(line2), fh) == NULL)
+                            break;
+                        unsigned int gv = 0, pv = 0;
+                        int seamShift = 0, rev = 0;
+                        if(sscanf(line2, "%x %x %d %d", &gv, &pv, &seamShift, &rev) == 4) {
+                            LoftSection sec = {};
+                            sec.group.v   = (uint32_t)gv;
+                            sec.point.v   = (uint32_t)pv;
+                            sec.seamShift = seamShift;
+                            sec.reverse   = (rev != 0);
+                            p->L().push_back(sec);
+                        } else {
+                            break;
+                        }
+                    }
+                    break;
+                }
+
+                case 'G': {
+                    p->G().clear();
+                    for(;;) {
+                        char line2[4096];
+                        if(fgets(line2, (int)sizeof(line2), fh) == NULL)
+                            break;
+                        LoftGuideRail rail = {};
+                        if(!ParseHexEntityLine(line2, &rail.curves))
+                            break;
+                        if(!rail.curves.empty()) {
+                            p->G().push_back(rail);
+                        }
+                    }
+                    break;
+                }
+
+                case 'E': {
+                    p->E().clear();
+                    for(;;) {
+                        char line2[1024];
+                        if(fgets(line2, (int)sizeof(line2), fh) == NULL)
+                            break;
+                        unsigned int ev = 0;
+                        if(sscanf(line2, "%x", &ev) == 1) {
+                            hEntity he = { (uint32_t)ev };
+                            p->E().push_back(he);
+                        } else {
+                            break;
+                        }
+                    }
+                    break;
+                }
+
+                case 'K': {
+                    p->K().clear();
+                    for(;;) {
+                        char line2[4096];
+                        if(fgets(line2, (int)sizeof(line2), fh) == NULL)
+                            break;
+                        LoftConnector conn = {};
+                        if(!ParseHexEntityLine(line2, &conn.points))
+                            break;
+                        if(!conn.points.empty()) {
+                            p->K().push_back(conn);
                         }
                     }
                     break;
@@ -1145,6 +1304,10 @@ bool SolveSpaceUI::LoadEntitiesFromSlvs(const Platform::Path &filename, EntityLi
         } else if(strcmp(line, "AddGroup")==0) {
             // These get allocated whether we want them or not.
             sv.g.remap.clear();
+            sv.g.loftSections.clear();
+            sv.g.loftGuides.clear();
+            sv.g.loftCenterline.clear();
+            sv.g.loftConnectors.clear();
         } else if(strcmp(line, "AddParam")==0) {
 
         } else if(strcmp(line, "AddEntity")==0) {

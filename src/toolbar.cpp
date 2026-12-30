@@ -76,6 +76,8 @@ static ToolIcon Toolbar[] = {
       N_("New group helix from active sketch"),               {} },
     { "revolve",         Command::GROUP_REVOLVE,
       N_("New group revolve active sketch"),                  {} },
+    { "loft",            Command::GROUP_LOFT,
+      N_("New group lofting between sketches"),               {} },
     { "step-rotate",     Command::GROUP_ROT,
       N_("New group step and repeat rotating"),               {} },
     { "step-translate",  Command::GROUP_TRANS,

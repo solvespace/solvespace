@@ -66,6 +66,88 @@ bool Sketch::EntityExists(hEntity he) {
 // Remove the group if anything it depends on doesn't exist. Returns true
 // if it was removed.
 bool Sketch::PruneGroup(Group *g) {
+    if(g->type == Group::Type::LOFT) {
+        // Graceful degradation: strip missing or out-of-order sections, rails,
+        // centerline curves, connectors, and direction refs. Only prune the
+        // Loft group itself if fewer than 2 valid sections remain (when the
+        // loft had sections to begin with).
+        std::vector<LoftSection> keptSections;
+        for(size_t i = 0; i < g->loftSections.size(); i++) {
+            const LoftSection &sec = g->loftSections[i];
+            bool ok = false;
+            if(sec.group.v != 0) {
+                ok = GroupsInOrder(sec.group, g->h);
+            } else if(sec.point.v != 0) {
+                ok = EntityExists(sec.point);
+            }
+            if(ok) {
+                keptSections.push_back(sec);
+            }
+        }
+        bool hadTwoOrMore = (g->loftSections.size() >= 2);
+        g->loftSections = keptSections;
+
+        // Keep opA synced to the first sketch section (or 0).
+        g->opA = { 0 };
+        for(size_t i = 0; i < g->loftSections.size(); i++) {
+            if(g->loftSections[i].group.v != 0) {
+                g->opA = g->loftSections[i].group;
+                break;
+            }
+        }
+
+        // Strip broken guide rails, centerline curves, connectors, and end refs.
+        std::vector<LoftGuideRail> keptGuides;
+        for(size_t i = 0; i < g->loftGuides.size(); i++) {
+            LoftGuideRail r;
+            for(size_t j = 0; j < g->loftGuides[i].curves.size(); j++) {
+                hEntity he = g->loftGuides[i].curves[j];
+                if(he.v != 0 && EntityExists(he)) {
+                    r.curves.push_back(he);
+                }
+            }
+            if(!r.curves.empty()) keptGuides.push_back(r);
+        }
+        g->loftGuides = keptGuides;
+
+        std::vector<hEntity> keptCenterline;
+        for(size_t i = 0; i < g->loftCenterline.size(); i++) {
+            hEntity he = g->loftCenterline[i];
+            if(he.v != 0 && EntityExists(he)) {
+                keptCenterline.push_back(he);
+            }
+        }
+        g->loftCenterline = keptCenterline;
+
+        std::vector<LoftConnector> keptConns;
+        for(size_t i = 0; i < g->loftConnectors.size(); i++) {
+            bool allOk = !g->loftConnectors[i].points.empty();
+            for(size_t j = 0; j < g->loftConnectors[i].points.size(); j++) {
+                hEntity he = g->loftConnectors[i].points[j];
+                if(he.v == 0 || !EntityExists(he)) {
+                    allOk = false;
+                    break;
+                }
+            }
+            if(allOk) keptConns.push_back(g->loftConnectors[i]);
+        }
+        g->loftConnectors = keptConns;
+
+        if(g->loftStartDir.v != 0 && !EntityExists(g->loftStartDir)) {
+            g->loftStartDir = Entity::NO_ENTITY;
+        }
+        if(g->loftEndDir.v != 0 && !EntityExists(g->loftEndDir)) {
+            g->loftEndDir = Entity::NO_ENTITY;
+        }
+
+        if(hadTwoOrMore && g->loftSections.size() < 2) {
+            group.RemoveById(g->h);
+            RegenerateGroupOrder();
+            return true;
+        }
+        return false;
+    }
+
     if(GroupsInOrder(g->opA, g->h) &&
        EntityExists(g->predef.origin) &&
        EntityExists(g->predef.entityB) &&
