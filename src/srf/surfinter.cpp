@@ -1098,6 +1098,16 @@ double SSurface::EndOfCurveOnPatch(const SBezier *sb, double ton, double toff) {
             toff = tm;
         }
     }
+    // ClosestPointTo() returns the corner itself for any point within LENGTH_EPS
+    // of it, so where the curve ends at a corner we stopped that far short.
+    Vector end = sb->PointAt(ton);
+    for(int i = 0; i <= degm; i += degm) {
+        for(int j = 0; j <= degn; j += degn) {
+            if(end.Equals(ctrl[i][j], 2*LENGTH_EPS)) {
+                sb->ClosestPointTo(ctrl[i][j], &ton);
+            }
+        }
+    }
     return ton;
 }
 
