@@ -601,6 +601,14 @@ bool SSurface::ClosestPointNewton(Vector p, double *u, double *v, bool mustConve
         p0 = PointAt(*u, *v);
         if(mustConverge) {
             if(p0.Equals(p, RATPOLY_EPS)) {
+                // Where control points are coincident the derivative goes to
+                // zero, so a (u, v) that's some way inside the patch may be
+                // this close to a point on its border. Return the border then,
+                // so that an edge there is straight in the uv plane.
+                double ub = (*u < 0.5) ? 0 : 1;
+                double vb = (*v < 0.5) ? 0 : 1;
+                if(fabs(*u - ub) < 1e-3 && PointAt(ub, *v).Equals(p, RATPOLY_EPS)) *u = ub;
+                if(fabs(*v - vb) < 1e-3 && PointAt(*u, vb).Equals(p, RATPOLY_EPS)) *v = vb;
                 return true;
             }
         }

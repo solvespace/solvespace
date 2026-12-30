@@ -94,6 +94,7 @@ set(testsuite_SOURCES
     group/link/test.cpp
     group/translate_asy/test.cpp
     group/translate_nd/test.cpp
+    group/helix_coincident_controls/test.cpp
 )
 
 add_executable(solvespace-testsuite
