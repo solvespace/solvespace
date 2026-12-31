@@ -2,14 +2,11 @@
 
 #include "harness.h"
 
-// A cylinder on top of another with the same radius, but with its seam at a
-// different angle. The circle where they meet is made of arcs that overlap, and
-// each cylinder's arcs had a pwl of their own. The trims of the two didn't have
-// the same points there, so they left naked edges.
-TEST_CASE(normal_watertight_volume) {
-    CHECK_LOAD("normal.slvs");
+static void CheckWatertightVolume(Test::Helper *helper, const char *fixture, double volume) {
+    CHECK_LOAD(fixture);
 
     Group *g = SK.GetGroup(SS.GW.activeGroup);
+    CHECK_FALSE(g->booleanFailed);
     g->GenerateDisplayItems();
     SMesh *m = &g->displayMesh;
     CHECK_FALSE(m->l.IsEmpty());
@@ -27,5 +24,25 @@ TEST_CASE(normal_watertight_volume) {
     CHECK_TRUE(noEdges);
 
     // Allow for the chord tolerance, rather than expecting this mesh exactly.
-    CHECK_TRUE(fabs(m->CalculateVolume()/128400 - 1) < 0.01);
+    CHECK_TRUE(fabs(m->CalculateVolume()/volume - 1) < 0.01);
+}
+
+// The arcs where two cylinders meet have different seams and need to share
+// samples along the portions that overlap.
+TEST_CASE(normal_watertight_volume) {
+    CheckWatertightVolume(helper, "normal.slvs", 128400);
+}
+
+// Sharing the samples of two identical cubic arches must not move the far
+// endpoint onto the first chord. The arch encloses 90 mm² and is extruded
+// 10 mm in each of the two touching solids.
+TEST_CASE(cubic_trim_union_watertight_volume) {
+    CheckWatertightVolume(helper, "cubic-trim-union.slvs", 1800);
+}
+
+// A wholly removed sector leaves behind a curve that no surviving face uses.
+// It must not split the join between the two later sectors. The distant box
+// contributes 1000 mm³ and the two live 45° sectors contribute 250π mm³.
+TEST_CASE(deleted_arc_seam_watertight_volume) {
+    CheckWatertightVolume(helper, "deleted-arc-seam.slvs", 1000 + 250*PI);
 }
