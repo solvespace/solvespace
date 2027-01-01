@@ -332,7 +332,7 @@ public:
     bool MarchIntersection(SSurface *b, Vector start, Vector startv,
                            bool fromTangent, List<MarchPoint> *ends,
                            List<SCurvePt> *pts);
-    void AddExactIntersectionCurve(SBezier *sb, SSurface *srfB,
+    bool AddExactIntersectionCurve(SBezier *sb, SSurface *srfB,
                           SShell *agnstA, SShell *agnstB, SShell *into,
                                    hSCurve onCurve = {});
 

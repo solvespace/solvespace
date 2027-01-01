@@ -255,8 +255,9 @@ static bool FollowMarchedCurve(SSurface *srf, SShell *sh, SSurface *srfB, SShell
 // Add the exact curve sb as the intersection of this surface and srfB. If
 // sb is a piece of the curve onCurve in into, it follows that curve's pwl,
 // with the piece's ends added to it, so that the two have the same points.
+// Returns true if the curve was added.
 //-----------------------------------------------------------------------------
-void SSurface::AddExactIntersectionCurve(SBezier *sb, SSurface *srfB,
+bool SSurface::AddExactIntersectionCurve(SBezier *sb, SSurface *srfB,
                                          SShell *agnstA, SShell *agnstB, SShell *into,
                                          hSCurve onCurve)
 {
@@ -348,7 +349,7 @@ void SSurface::AddExactIntersectionCurve(SBezier *sb, SSurface *srfB,
         // Intersection curve lies entirely outside one of the surfaces, so
         // it's fake.
         split.Clear();
-        return;
+        return false;
     }
 
 #if 0
@@ -373,6 +374,7 @@ void SSurface::AddExactIntersectionCurve(SBezier *sb, SSurface *srfB,
     {
         into->curve.AddAndAssignId(&split);
     }
+    return true;
 }
 
 //-----------------------------------------------------------------------------
@@ -897,6 +899,7 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
         inters.Clear();
         lv.Clear();
     } else {
+        std::vector<SBezier> exacts;
         if((degm == 1 && degn == 1) || (b->degm == 1 && b->degn == 1)) {
             // we should only be here if just one surface is a plane because the
             // plane-plane case was already handled above. Need to check the other
@@ -915,7 +918,6 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
                 sext = this;
                 shext = agnstA;
             }
-            bool foundExact = false;
             for(SCurve &sc : shext->curve) {
                 if(sc.source == SCurve::Source::INTERSECTION) continue;
                 if(!sc.isExact) continue;
@@ -924,8 +926,9 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
                 // does it lie completely in the plane?
                 if(splane->ContainsPlaneCurve(&sc)) {
                     SBezier bezier = sc.exact;
-                    AddExactIntersectionCurve(&bezier, b, agnstA, agnstB, into);
-                    foundExact = true;
+                    if(AddExactIntersectionCurve(&bezier, b, agnstA, agnstB, into)) {
+                        exacts.push_back(bezier);
+                    }
                 }
             }
             // A trim curve of the plane may lie on the curved surface too, as
@@ -950,15 +953,11 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
                 for(SBezier &part : parts) {
                     // Each piece follows the pwl of this curve's copy in the
                     // result, so the surfaces that meet along it agree.
-                    AddExactIntersectionCurve(&part, b, agnstA, agnstB, into, sc.newH);
-                    foundExact = true;
+                    if(AddExactIntersectionCurve(&part, b, agnstA, agnstB, into, sc.newH)) {
+                        exacts.push_back(part);
+                    }
                 }
             }
-            // if we found at lest one of these we don't want to do the numerical
-            // intersection as well. Sometimes it will also find the same curve but
-            // with different PWLs and the polygon will fail to assemble.
-            if(foundExact)
-                return;
         }
 
         // Try intersecting the surfaces numerically, by a marching algorithm.
@@ -1074,6 +1073,21 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
 
             bool reached = MarchIntersection(b, start, startv, fromTangent, &mpl, &sc.pts);
             mpl.RemoveTagged();
+
+            // Keep marching for other intersections even if we found an exact
+            // one. A second polyline along the same exact piece would make the
+            // trim polygon fail to assemble if its samples differ.
+            bool duplicate = std::any_of(exacts.begin(), exacts.end(), [&](const SBezier &curve) {
+                return std::all_of(sc.pts.begin(), sc.pts.end(), [&](const SCurvePt &pt) {
+                    double t;
+                    curve.ClosestPointTo(pt.p, &t, /*mustConverge=*/false);
+                    return curve.PointAt(max(0.0, min(1.0, t))).Equals(pt.p);
+                });
+            });
+            if(duplicate) {
+                sc.Clear();
+                continue;
+            }
 
             // And now we split and insert the curve; if it follows an existing
             // one, then that's split already.
