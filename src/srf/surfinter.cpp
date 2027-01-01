@@ -196,11 +196,30 @@ static SCurve *FindExactTrimAlong(SSurface *srf, SShell *sh, const std::vector<V
 }
 
 //-----------------------------------------------------------------------------
+// The ends alone don't identify a branch. Compare both polylines, since one
+// may have few interior samples where the other bends away. Their chords can
+// differ by the chord tolerance even when they sample the same intersection.
+//-----------------------------------------------------------------------------
+static bool PwlNearPwl(const SCurvePt *first, const SCurvePt *last,
+                       const SCurvePt *otherFirst, const SCurvePt *otherLast, double tol) {
+    for(const SCurvePt *pt = first; pt <= last; pt++) {
+        bool near = false;
+        for(const SCurvePt *seg = otherFirst; seg < otherLast; seg++) {
+            Vector end = (seg + 1)->p;
+            if(!seg->p.Equals(end) && pt->p.OnLineSegment(seg->p, end, tol)) {
+                near = true;
+                break;
+            }
+        }
+        if(!near) return false;
+    }
+    return true;
+}
+
+//-----------------------------------------------------------------------------
 // We marched along the curve where srf, from the shell sh, and srfB intersect;
-// its pwl is pts. If srf already has a marched trim curve that passes through
-// both ends and lies on srfB, as where srfB is coincident with the surface that
-// srf meets there, then that's the same curve, but marched with other points.
-// Follow the pwl of that curve's copy in into instead, so that the two agree.
+// its pwl is pts. If a live trim follows the same path and lies on srfB, use
+// its split copy so that both curves have the same sample points.
 //-----------------------------------------------------------------------------
 static bool FollowMarchedCurve(SSurface *srf, SShell *sh, SSurface *srfB, SShell *into,
                                List<SCurvePt> *pts)
@@ -219,22 +238,33 @@ static bool FollowMarchedCurve(SSurface *srf, SShell *sh, SSurface *srfB, SShell
         if(shared) return true;
     }
 
-    for(SCurve &sc : sh->curve) {
+    for(const STrimBy &trim : srf->trim) {
+        const SCurve &sc = *sh->curve.FindById(trim.curve);
         if(sc.isExact) continue;
-        if((sc.surfA != srf->h) && (sc.surfB != srf->h)) continue;
 
-        bool hasA = false, hasB = false;
-        for(SCurvePt &pt : sc.pts) {
-            if(pt.p.Equals(a)) hasA = true;
-            if(pt.p.Equals(b)) hasB = true;
+        Vector start = trim.backwards ? trim.finish : trim.start;
+        Vector finish = trim.backwards ? trim.start : trim.finish;
+        const SCurvePt *pa = NULL, *pb = NULL;
+        bool inTrim = false;
+        for(const SCurvePt &pt : sc.pts) {
+            if(pt.p.Equals(start)) inTrim = true;
+            if(!inTrim) continue;
+            if(pt.p.Equals(a)) pa = &pt;
+            if(pt.p.Equals(b)) pb = &pt;
+            if(pt.p.Equals(finish)) break;
         }
-        if(!hasA || !hasB) continue;
+        if(!pa || !pb || pa == pb) continue;
+        if(pa > pb) swap(pa, pb);
+
+        double tol = SS.ChordTolMm() + LENGTH_EPS;
+        if(!PwlNearPwl(pts->First(), pts->Last(), pa, pb, tol) ||
+           !PwlNearPwl(pa, pb, pts->First(), pts->Last(), tol)) continue;
 
         bool onB = true;
-        for(SCurvePt &pt : sc.pts) {
+        for(const SCurvePt *pt = pa; pt <= pb; pt++) {
             Point2d puv;
-            srfB->ClosestPointTo(pt.p, &puv, /*mustConverge=*/false);
-            if(!(srfB->PointAt(puv)).Equals(pt.p)) {
+            srfB->ClosestPointTo(pt->p, &puv, /*mustConverge=*/false);
+            if(!(srfB->PointAt(puv)).Equals(pt->p)) {
                 onB = false;
                 break;
             }
