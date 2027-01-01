@@ -46,6 +46,21 @@ TEST_CASE(split_cubic_trim_union_watertight_volume) {
     CheckWatertightVolume(helper, "split-cubic-trim-union.slvs", 1800);
 }
 
+// A tilted plane cuts the tip of a cubic arch between its original samples.
+TEST_CASE(shallow_cubic_cut_watertight_volume) {
+    CheckWatertightVolume(helper, "shallow-cubic-cut.slvs", 900);
+    if(helper->failCount != 0) return;
+
+    // The cut removes less than the volume error from approximating the arc;
+    // check for the new face, whose outward normal points toward +Y.
+    auto &faces = SK.GetGroup(SS.GW.activeGroup)->runningShell.surface;
+    bool hasCutFace = std::any_of(faces.begin(), faces.end(), [](const SSurface &srf) {
+        return srf.degm == 1 && srf.degn == 1 && !srf.trim.IsEmpty() &&
+               srf.NormalAt(0.5, 0.5).WithMagnitude(1).y > 0.99;
+    });
+    CHECK_TRUE(hasCutFace);
+}
+
 // A wholly removed sector leaves behind a curve that no surviving face uses.
 // It must not split the join between the two later sectors. The distant box
 // contributes 1000 mm³ and the two live 45° sectors contribute 250π mm³.

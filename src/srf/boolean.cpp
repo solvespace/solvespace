@@ -6,6 +6,8 @@
 //-----------------------------------------------------------------------------
 #include "solvespace.h"
 
+#include <array>
+
 namespace SolveSpace {
 
 static int I;
@@ -845,23 +847,151 @@ void SShell::MakeFromAssemblyOf(SShell *a, SShell *b) {
     RewriteSurfaceHandlesForCurves(a, b);
 }
 
+struct BooleanPlane {
+    Vector origin, normal;
+    BBox bounds;
+
+    double SignedDistance(Vector p) const { return p.Minus(origin).Dot(normal); }
+};
+
+static std::array<double, 2> PlaneCutExtrema(const SBezier &curve, const BooleanPlane &plane) {
+    // The signed distance times the rational denominator is a polynomial.
+    // If it changes sign twice inside one chord, it has an extremum between
+    // the crossings. Solve for the extrema of this polynomial (degree <= 3).
+    double d[4];
+    for(int i = 0; i <= curve.deg; i++) {
+        d[i] = plane.SignedDistance(curve.ctrl[i])*curve.weight[i];
+    }
+    auto bounds = std::minmax_element(d, d + curve.deg + 1);
+    if(*bounds.first >= 0 || *bounds.second <= 0) return {};
+
+    // Derivative in power basis, omitting the common factor curve.deg.
+    double c = d[1] - d[0];
+    double b = (d[2] - d[1]) - c;
+    double a = 0;
+    if(curve.deg == 3) {
+        a = (d[3] - d[2]) - (d[2] - d[1]) - b;
+        b *= 2;
+    }
+    if(EXACT(a == 0)) {
+        return {EXACT(b == 0) ? 0 : -c/b, 0};
+    }
+    double discriminant = b*b - 4*a*c;
+    if(discriminant <= 0) return {};
+    double q = -(b + std::copysign(sqrt(discriminant), b))/2;
+    return {q/a, c/q};
+}
+
+static List<SCurvePt> RefineTrimForPlanes(const SCurve &curve,
+                                        const std::vector<BooleanPlane> &planes) {
+    BBox bounds;
+    curve.GetAxisAlignedBounding(&bounds.maxp, &bounds.minp);
+    std::vector<double> sampleParams;
+    std::vector<std::pair<int, double>> insertions;
+    for(const BooleanPlane &plane : planes) {
+        if(Vector::BoundingBoxesDisjoint(bounds.maxp, bounds.minp,
+                                         plane.bounds.maxp, plane.bounds.minp)) continue;
+
+        for(double t : PlaneCutExtrema(curve.exact, plane)) {
+            if(!(0 < t && t < 1)) continue;
+            double d = plane.SignedDistance(curve.exact.PointAt(t));
+            if(fabs(d) <= LENGTH_EPS) continue;
+
+            if(sampleParams.empty()) {
+                for(const SCurvePt &pt : curve.pts) {
+                    double param;
+                    curve.exact.ClosestPointTo(pt.p, &param, /*mustConverge=*/false);
+                    sampleParams.push_back(param);
+                }
+                if(!std::is_sorted(sampleParams.begin(), sampleParams.end())) return {};
+            }
+            auto end = std::upper_bound(sampleParams.begin(), sampleParams.end(), t);
+            if(end == sampleParams.begin() || end == sampleParams.end()) continue;
+            int i = end - sampleParams.begin();
+            double side = std::copysign(1.0, d);
+            if(side*plane.SignedDistance(curve.pts[i - 1].p) < -LENGTH_EPS &&
+               side*plane.SignedDistance(curve.pts[i].p) < -LENGTH_EPS) {
+                insertions.emplace_back(i, t);
+            }
+        }
+    }
+
+    List<SCurvePt> pts = {};
+    if(insertions.empty()) return pts;
+    pts.ReserveMore(curve.pts.n + static_cast<int>(insertions.size()));
+    std::sort(insertions.begin(), insertions.end());
+    int i = 0;
+    for(const auto &insertion : insertions) {
+        for(; i < insertion.first; i++) pts.Add(&curve.pts[i]);
+        SCurvePt sample = {};
+        sample.p = curve.exact.PointAt(insertion.second);
+        if(!sample.p.Equals(pts.Last()->p) && !sample.p.Equals(curve.pts[i].p)) {
+            pts.Add(&sample);
+        }
+    }
+    for(; i < curve.pts.n; i++) pts.Add(&curve.pts[i]);
+    return pts;
+}
+
+class BooleanTrimSamples {
+    std::vector<std::pair<SCurve *, List<SCurvePt>>> original;
+
+public:
+    BooleanTrimSamples() = default;
+    BooleanTrimSamples(const BooleanTrimSamples &) = delete;
+    BooleanTrimSamples &operator=(const BooleanTrimSamples &) = delete;
+
+    void RefineAgainst(SShell *shell, SShell *against) {
+        std::vector<BooleanPlane> planes;
+        for(const SSurface &face : against->surface) {
+            if(face.degm != 1 || face.degn != 1 || face.trim.IsEmpty()) continue;
+            BooleanPlane plane;
+            plane.origin = face.PointAt(0, 0);
+            plane.normal = face.NormalAt(0, 0).WithMagnitude(1);
+            face.GetAxisAlignedBounding(&plane.bounds.maxp, &plane.bounds.minp);
+            planes.push_back(plane);
+        }
+        if(planes.empty()) return;
+
+        for(SCurve &curve : shell->curve) {
+            if(!curve.isExact || curve.exact.deg < 2 || curve.pts.n < 2) continue;
+            List<SCurvePt> pts = RefineTrimForPlanes(curve, planes);
+            if(pts.IsEmpty()) continue;
+            original.emplace_back(&curve, curve.pts);
+            curve.pts = pts;
+        }
+    }
+
+    ~BooleanTrimSamples() {
+        for(auto it = original.rbegin(); it != original.rend(); ++it) {
+            it->first->pts.Clear();
+            it->first->pts = it->second;
+        }
+    }
+};
+
 void SShell::MakeFromBoolean(SShell *a, SShell *b, SSurface::CombineAs type) {
     booleanFailed = false;
 
-    a->MakeClassifyingBsps(NULL);
-    b->MakeClassifyingBsps(NULL);
+    {
+        // A chord can miss both crossings of an exact trim with a plane.
+        // Give both splitting and marching a sample between such crossings,
+        // without changing either operand's original polyline.
+        BooleanTrimSamples samples;
+        samples.RefineAgainst(a, b);
+        samples.RefineAgainst(b, a);
 
-    // Copy over all the original curves, splitting them so that a
-    // piecewise linear segment never crosses a surface from the other
-    // shell.
-    a->CopyCurvesSplitAgainst(/*opA=*/true,  b, this);
-    b->CopyCurvesSplitAgainst(/*opA=*/false, a, this);
+        a->MakeClassifyingBsps(NULL);
+        b->MakeClassifyingBsps(NULL);
 
-    ShareOverlappingTrims(a, b);
+        // Split the original curves wherever they cross the other shell.
+        a->CopyCurvesSplitAgainst(/*opA=*/true,  b, this);
+        b->CopyCurvesSplitAgainst(/*opA=*/false, a, this);
 
-    // Generate the intersection curves for each surface in A against all
-    // the surfaces in B (which is all of the intersection curves).
-    a->MakeIntersectionCurvesAgainst(b, this);
+        ShareOverlappingTrims(a, b);
+
+        a->MakeIntersectionCurvesAgainst(b, this);
+    }
 
     for(SCurve &sc : curve) {
         SSurface *srfA = sc.GetSurfaceA(a, b),
