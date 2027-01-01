@@ -339,14 +339,38 @@ void Group::MenuGroup(Command id, Platform::Path linkFile) {
     SS.GW.ClearSelection();
     SS.UndoRemember();
 
-    bool afterActive = false;
+    // Place new groups immediately after their parent so GroupOrder
+    // stays aligned with the model's dependency hierarchy.
+    hGroup parentGroup = SS.GW.activeGroup;
+    int latestOrder = -1;
+    if(g.opA.v != 0) {
+        Group *dg = SK.group.FindByIdNoOops(g.opA);
+        if(dg && dg->order > latestOrder) {
+            latestOrder = dg->order;
+            parentGroup = dg->h;
+        }
+    }
+    for(hEntity he : { g.predef.origin, g.predef.entityB, g.predef.entityC }) {
+        if(he == Entity::NO_ENTITY) {
+            continue;
+        }
+        Entity *e = SK.entity.FindByIdNoOops(he);
+        if(e && e->group.v != 0 && e->group != Group::HGROUP_REFERENCES) {
+            Group *eg = SK.group.FindByIdNoOops(e->group);
+            if(eg && eg->order > latestOrder) {
+                latestOrder = eg->order;
+                parentGroup = eg->h;
+            }
+        }
+    }
+
+    Group *pg = SK.group.FindByIdNoOops(parentGroup);
+    g.order = pg ? (pg->order + 1) : 0;
+    
     for(hGroup hg : SK.groupOrder) {
         Group *gi = SK.GetGroup(hg);
-        if(afterActive)
+        if(gi->order >= g.order) {
             gi->order += 1;
-        if(gi->h == SS.GW.activeGroup) {
-            g.order = gi->order + 1;
-            afterActive = true;
         }
     }
 
