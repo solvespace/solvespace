@@ -224,7 +224,8 @@ public:
     static SCurve FromTransformationOf(SCurve *a, Vector t,
                                        Quaternion q, double scale);
     SCurve MakeCopySplitAgainst(SShell *agnstA, SShell *agnstB,
-                                SSurface *srfA, SSurface *srfB) const;
+                                SSurface *srfA, SSurface *srfB,
+                                const SPointList *shared = nullptr) const;
     void RemoveShortSegments(SSurface *srfA, SSurface *srfB);
     SSurface *GetSurfaceA(SShell *a, SShell *b) const;
     SSurface *GetSurfaceB(SShell *a, SShell *b) const;

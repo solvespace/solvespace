@@ -6,6 +6,9 @@
 //-----------------------------------------------------------------------------
 #include "solvespace.h"
 
+#include <map>
+#include <vector>
+
 namespace SolveSpace {
 
 static int I;
@@ -67,6 +70,145 @@ static void FindVertsOnCurve(List<SInter> *l, const SCurve *curve, SShell *sh) {
     }
 }
 
+struct TrimSpan {
+    int first, last;
+    double t0, t1;
+};
+
+using CurveTrimSpans = std::map<hSCurve, std::vector<TrimSpan>>;
+
+// Only the portions used by surface trims can supply points. After a Boolean,
+// a curve can extend beyond its trims, or no longer have any trims at all.
+static CurveTrimSpans FindTrimSpans(SShell &shell) {
+    CurveTrimSpans spans;
+    for(const SSurface &surface : shell.surface) {
+        for(const STrimBy &trim : surface.trim) {
+            const SCurve *curve = shell.curve.FindById(trim.curve);
+            if(!curve->isExact || curve->exact.deg < 2 || curve->pts.n < 2) continue;
+
+            Vector start  = trim.backwards ? trim.finish : trim.start;
+            Vector finish = trim.backwards ? trim.start : trim.finish;
+            const auto &pts = curve->pts;
+            const SCurvePt *first = std::find_if(pts.begin(), pts.end(), [&](const SCurvePt &pt) {
+                return pt.p.Equals(start);
+            });
+            if(first == pts.end()) continue;
+            const SCurvePt *last = std::find_if(first + 1, pts.end(), [&](const SCurvePt &pt) {
+                return pt.p.Equals(finish);
+            });
+            if(last == pts.end()) continue;
+
+            TrimSpan span = {int(first - pts.begin()), int(last - pts.begin()), 0, 1};
+            auto &ranges = spans[trim.curve];
+            if(std::any_of(ranges.begin(), ranges.end(), [&](const TrimSpan &range) {
+                return range.first == span.first && range.last == span.last;
+            })) continue;
+
+            if(span.first != 0)
+                curve->exact.ClosestPointTo(first->p, &span.t0, /*mustConverge=*/false);
+            if(span.last != pts.n - 1)
+                curve->exact.ClosestPointTo(last->p, &span.t1, /*mustConverge=*/false);
+            if(span.t0 < span.t1) ranges.push_back(span);
+        }
+    }
+    return spans;
+}
+
+static void FindPwlPointsOnSpan(SPointList *points, const SCurve &from, const TrimSpan &fromSpan,
+                                const SCurve &to, const TrimSpan &toSpan) {
+    for(int i = fromSpan.first; i <= fromSpan.last; i++) {
+        Vector p = from.pts[i].p;
+        if(!p.Equals(to.pts[toSpan.first].p) && !p.Equals(to.pts[toSpan.last].p)) {
+            double t;
+            to.exact.ClosestPointTo(p, &t, /*mustConverge=*/false);
+            if(t < toSpan.t0 || t > toSpan.t1 || !to.exact.PointAt(t).Equals(p)) continue;
+        }
+        if(!points->ContainsPoint(p)) points->Add(p);
+    }
+}
+
+//-----------------------------------------------------------------------------
+// A curve of the shell may overlap this one, as two arcs of the same circle do,
+// but have a different pwl. Both need the same points where they overlap, or
+// the trims that follow them won't match; so find the points of either one that
+// lie on the other.
+//-----------------------------------------------------------------------------
+static void FindOverlapPoints(SPointList *shared, const SCurve &curve,
+                              const std::vector<TrimSpan> &spans, SShell &other,
+                              const CurveTrimSpans &otherSpans) {
+    Vector amax, amin, bmax, bmin;
+    curve.GetAxisAlignedBounding(&amax, &amin);
+    for(const auto &entry : otherSpans) {
+        const SCurve &sc = *other.curve.FindById(entry.first);
+        sc.GetAxisAlignedBounding(&bmax, &bmin);
+        if(Vector::BoundingBoxesDisjoint(amax, amin, bmax, bmin)) continue;
+
+        for(const TrimSpan &span : spans) {
+            for(const TrimSpan &otherSpan : entry.second) {
+                SPointList points = {};
+                FindPwlPointsOnSpan(&points, sc, otherSpan, curve, span);
+                FindPwlPointsOnSpan(&points, curve, span, sc, otherSpan);
+                // Require at least three distinct samples before sharing a span.
+                if(points.l.n >= 3) {
+                    for(const SPoint &point : points.l) {
+                        if(!shared->ContainsPoint(point.p)) shared->Add(point.p);
+                    }
+                }
+                points.Clear();
+            }
+        }
+    }
+}
+
+static void InsertSharedPoints(SCurve *curve, const SPointList &shared) {
+    struct Sample {
+        double t;
+        Vector p;
+    };
+    std::vector<Sample> samples;
+    for(const SPoint &point : shared.l) {
+        auto existing = std::find_if(curve->pts.begin(), curve->pts.end(), [&](const SCurvePt &pt) {
+            return pt.p.Equals(point.p);
+        });
+        if(existing != curve->pts.end()) {
+            existing->vertex = true;
+            continue;
+        }
+
+        double t;
+        curve->exact.ClosestPointTo(point.p, &t, /*mustConverge=*/false);
+        if(0 < t && t < 1) samples.push_back({t, point.p});
+    }
+    if(samples.empty()) return;
+
+    std::sort(samples.begin(), samples.end(), [](const Sample &a, const Sample &b) {
+        return a.t < b.t;
+    });
+
+    // Merge the new samples in curve order. A point far from a chord can
+    // project between its endpoints, so chord projections cannot place it.
+    List<SCurvePt> merged = {};
+    merged.ReserveMore(curve->pts.n + int(samples.size()));
+    merged.Add(curve->pts.First());
+    auto sample = samples.begin();
+    for(int i = 1; i < curve->pts.n; i++) {
+        const SCurvePt &pt = curve->pts[i];
+        double t = 1;
+        if(sample != samples.end() && i < curve->pts.n - 1)
+            curve->exact.ClosestPointTo(pt.p, &t, /*mustConverge=*/false);
+        while(sample != samples.end() && sample->t < t) {
+            SCurvePt split = {};
+            split.p = sample->p;
+            split.vertex = true;
+            merged.Add(&split);
+            ++sample;
+        }
+        merged.Add(&pt);
+    }
+    curve->pts.Clear();
+    curve->pts = merged;
+}
+
 //-----------------------------------------------------------------------------
 // Take our original pwl curve. Wherever an edge intersects a surface within
 // either agnstA or agnstB, split the piecewise linear element. Then refine
@@ -76,7 +218,8 @@ static void FindVertsOnCurve(List<SInter> *l, const SCurve *curve, SShell *sh) {
 // split.
 //-----------------------------------------------------------------------------
 SCurve SCurve::MakeCopySplitAgainst(SShell *agnstA, SShell *agnstB,
-                                    SSurface *srfA, SSurface *srfB) const
+                                    SSurface *srfA, SSurface *srfB,
+                                    const SPointList *shared) const
 {
     SCurve ret;
     ret = *this;
@@ -89,6 +232,23 @@ SCurve SCurve::MakeCopySplitAgainst(SShell *agnstA, SShell *agnstB,
             FindVertsOnCurve(&vertpts, this, agnstA);
         if(agnstB)
             FindVertsOnCurve(&vertpts, this, agnstB);
+    }
+    // Copied trims have their shared points already. A new exact intersection
+    // has no trims yet, so compare its whole span to the input trims.
+    SPointList intersectionOverlap = {};
+    if(!shared && isExact && exact.deg >= 2) {
+        const std::vector<TrimSpan> span = {{0, pts.n - 1, 0, 1}};
+        if(agnstA)
+            FindOverlapPoints(&intersectionOverlap, *this, span, *agnstA, FindTrimSpans(*agnstA));
+        if(agnstB)
+            FindOverlapPoints(&intersectionOverlap, *this, span, *agnstB, FindTrimSpans(*agnstB));
+        shared = &intersectionOverlap;
+    }
+    if(shared && !shared->l.IsEmpty()) {
+        // An endpoint of another trim may occur in both lists. Insert it as
+        // a shared point instead of projecting it onto each chord below.
+        for(SInter &vtx : vertpts) vtx.tag = shared->ContainsPoint(vtx.p);
+        vertpts.RemoveTagged();
     }
     
     const SCurvePt *p = pts.First();
@@ -211,17 +371,27 @@ SCurve SCurve::MakeCopySplitAgainst(SShell *agnstA, SShell *agnstB,
         ret.pts.Add(p);
         prev = *p;
     }
+    if(shared) InsertSharedPoints(&ret, *shared);
+    intersectionOverlap.Clear();
     vertpts.Clear();
     return ret;
 }
 
 void SShell::CopyCurvesSplitAgainst(bool opA, SShell *agnst, SShell *into) {
+    const CurveTrimSpans otherSpans = agnst ? FindTrimSpans(*agnst) : CurveTrimSpans{};
+    const CurveTrimSpans spans = otherSpans.empty() ? CurveTrimSpans{} : FindTrimSpans(*this);
 #pragma omp parallel for
     for(int i=0; i<curve.n; i++) {
         SCurve *sc = &curve[i];
+        SPointList shared = {};
+        auto trim = spans.find(sc->h);
+        if(trim != spans.end()) {
+            FindOverlapPoints(&shared, *sc, trim->second, *agnst, otherSpans);
+        }
         SCurve scn = sc->MakeCopySplitAgainst(agnst, NULL,
                                 surface.FindById(sc->surfA),
-                                surface.FindById(sc->surfB));
+                                surface.FindById(sc->surfB), &shared);
+        shared.Clear();
         scn.source = opA ? SCurve::Source::A : SCurve::Source::B;
 #pragma omp critical
         {
