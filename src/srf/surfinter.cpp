@@ -145,13 +145,22 @@ void SShell::ShareOverlappingTrims(SShell *a, SShell *b) {
     }
 }
 
+static void CopyPwlSpan(const SCurve &on, int first, int last, List<SCurvePt> *pts) {
+    pts->Clear();
+    pts->ReserveMore(abs(last - first) + 1);
+    int step = (last > first) ? 1 : -1;
+    for(int i = first; i != last + step; i += step) {
+        pts->Add(&on.pts[i]);
+    }
+}
+
 //-----------------------------------------------------------------------------
-// Copy the part of on's pwl from a to b, two points on the curve, to pts. The
+// Copy the part of on's pwl from a to b, two points on the curve, to copy. The
 // two curves then have the same points there. They are vertices on both, so
 // that cleanup (RemoveShortSegments()), which judges each curve by its own
 // surfaces, can't remove one but not the other.
 //-----------------------------------------------------------------------------
-static bool SharePwlBetween(SCurve *on, Vector a, Vector b, List<SCurvePt> *pts) {
+static bool SharePwlBetween(SCurve *on, Vector a, Vector b, SCurve *copy) {
     if(!on) return false;
     int ia = PwlIndexAt(on, a),
         ib = PwlIndexAt(on, b);
@@ -159,12 +168,11 @@ static bool SharePwlBetween(SCurve *on, Vector a, Vector b, List<SCurvePt> *pts)
     if(ia >= 0) ia = PwlIndexAt(on, a);
     if(ia < 0 || ib < 0 || ia == ib) return false;
 
-    pts->Clear();
-    int step = (ib > ia) ? 1 : -1;
-    for(int i = ia; i != ib + step; i += step) {
+    for(int i = min(ia, ib); i <= max(ia, ib); i++) {
         on->pts[i].vertex = true;
-        pts->Add(&(on->pts[i]));
     }
+    CopyPwlSpan(*on, ia, ib, &copy->pts);
+    copy->pwlSource = on->h;
     return true;
 }
 
@@ -222,18 +230,19 @@ static bool PwlNearPwl(const SCurvePt *first, const SCurvePt *last,
 // its split copy so that both curves have the same sample points.
 //-----------------------------------------------------------------------------
 static bool FollowMarchedCurve(SSurface *srf, SShell *sh, SSurface *srfB, SShell *into,
-                               List<SCurvePt> *pts)
+                               SCurve *copy)
 {
+    const List<SCurvePt> *pts = &copy->pts;
     Vector a = pts->First()->p,
            b = pts->Last()->p;
     std::vector<Vector> marched;
-    for(SCurvePt &pt : *pts) marched.push_back(pt.p);
+    for(const SCurvePt &pt : *pts) marched.push_back(pt.p);
     SCurve *along = FindExactTrimAlong(srf, sh, marched);
     if(along) {
         bool shared;
 #pragma omp critical(into)
         {
-            shared = SharePwlBetween(into->curve.FindByIdNoOops(along->newH), a, b, pts);
+            shared = SharePwlBetween(into->curve.FindByIdNoOops(along->newH), a, b, copy);
         }
         if(shared) return true;
     }
@@ -274,7 +283,7 @@ static bool FollowMarchedCurve(SSurface *srf, SShell *sh, SSurface *srfB, SShell
         bool shared;
 #pragma omp critical(into)
         {
-            shared = SharePwlBetween(into->curve.FindByIdNoOops(sc.newH), a, b, pts);
+            shared = SharePwlBetween(into->curve.FindByIdNoOops(sc.newH), a, b, copy);
         }
         if(shared) return true;
     }
@@ -311,12 +320,13 @@ bool SSurface::AddExactIntersectionCurve(SBezier *sb, SSurface *srfB,
     // Now we have to piecewise linearize the curve. If there's already an
     // identical curve in the shell, then follow that pwl exactly, otherwise
     // calculate from scratch.
-    SCurve split, *existing = NULL;
+    SCurve split;
     SBezier sbrev = *sb;
     sbrev.Reverse();
     bool backwards = false;
 #pragma omp critical(into)
     {
+        SCurve *existing = NULL;
         for(SCurve &se : into->curve) {
             if(se.isExact) {
                 if(sb->Equals(&(se.exact))) {
@@ -331,19 +341,15 @@ bool SSurface::AddExactIntersectionCurve(SBezier *sb, SSurface *srfB,
             }
         }
         if(existing) {
-            // Copy the pwl points while still in the critical section;
-            // existing points into into->curve, which reallocates when
-            // another thread adds a curve.
-            SCurvePt *v;
-            for(v = existing->pts.First(); v; v = existing->pts.NextAfter(v)) {
-                sc.pts.Add(v);
-            }
+            // Remember the original source even when following another copy.
+            sc.pwlSource = existing->pwlSource.v ? existing->pwlSource : existing->h;
+            CopyPwlSpan(*existing, 0, existing->pts.n - 1, &sc.pts);
         } else if(onCurve.v != 0) {
             SCurve *on = into->curve.FindByIdNoOops(onCurve);
-            if(SharePwlBetween(on, sb->Start(), sb->Finish(), &(sc.pts))) existing = on;
+            SharePwlBetween(on, sb->Start(), sb->Finish(), &sc);
         }
     }// end omp critical
-    if(existing) {
+    if(!sc.pts.IsEmpty()) {
         if(backwards) sc.pts.Reverse();
         split = sc;
         sc = {};
@@ -1122,8 +1128,8 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
             // And now we split and insert the curve; if it follows an existing
             // one, then that's split already.
             SCurve split;
-            if(reached && (FollowMarchedCurve(this, agnstA, b, into, &sc.pts) ||
-                           FollowMarchedCurve(b, agnstB, this, into, &sc.pts)))
+            if(reached && (FollowMarchedCurve(this, agnstA, b, into, &sc) ||
+                           FollowMarchedCurve(b, agnstB, this, into, &sc)))
             {
                 split = sc;
             } else {
@@ -1137,6 +1143,33 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
         }
         mpl.Clear();
         spl.Clear();
+    }
+}
+
+void SShell::MakeIntersectionCurvesAgainst(SShell *agnst, SShell *into) {
+#pragma omp parallel for
+    for(int i = 0; i < surface.n; i++) {
+        SSurface *sa = &surface[i];
+        for(SSurface &sb : agnst->surface) {
+            sa->IntersectAgainst(&sb, this, agnst, into);
+        }
+    }
+
+    // Another intersection may have inserted endpoints into a source curve
+    // after we copied it. Now that all intersections are known, copy each
+    // span again so it has the same points as its source before cleanup.
+    for(SCurve &sc : into->curve) {
+        if(sc.pwlSource.v == 0) continue;
+        const SCurve *on = into->curve.FindById(sc.pwlSource);
+        auto findEnd = [&](Vector end) {
+            return std::find_if(on->pts.begin(), on->pts.end(), [&](const SCurvePt &pt) {
+                return pt.p.EqualsExactly(end);
+            });
+        };
+        const SCurvePt *first = findEnd(sc.pts.First()->p), *last = findEnd(sc.pts.Last()->p);
+        ssassert(first != on->pts.end() && last != on->pts.end(), "Missing shared curve endpoint");
+        CopyPwlSpan(*on, first - on->pts.begin(), last - on->pts.begin(), &sc.pts);
+        sc.pwlSource = {};
     }
 }
 

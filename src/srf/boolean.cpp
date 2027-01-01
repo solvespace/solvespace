@@ -775,20 +775,6 @@ void SShell::CopySurfacesTrimAgainst(SShell *sha, SShell *shb, SShell *into, SSu
     I += surface.n;
 }
 
-void SShell::MakeIntersectionCurvesAgainst(SShell *agnst, SShell *into) {
-#pragma omp parallel for
-    for(int i = 0; i< surface.n; i++) {
-        SSurface *sa = &surface[i];
-
-        for(SSurface &sb : agnst->surface){
-            // Intersect every surface from our shell against every surface
-            // from agnst; this will add zero or more curves to the curve
-            // list for into.
-            sa->IntersectAgainst(&sb, this, agnst, into);
-        }
-    }
-}
-
 void SShell::CleanupAfterBoolean() {
     for(SSurface &ss : surface) {
         ss.edges.Clear();

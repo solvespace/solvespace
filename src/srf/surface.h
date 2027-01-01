@@ -206,6 +206,8 @@ public:
     // therefore must get new hSCurves assigned. For the curves in A and B,
     // we use newH to record their new handle in C.
     hSCurve         newH;
+    // While generating intersections, the curve in C supplying this polyline.
+    hSCurve         pwlSource = {};
     enum class Source : uint32_t {
         A             = 100,
         B             = 200,
