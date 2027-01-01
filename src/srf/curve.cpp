@@ -808,7 +808,7 @@ void SCurve::RemoveShortSegments(SSurface *srfA, SSurface *srfB) {
     if(pts.n <= 2) return;
     pts.ClearTags();
 
-    Vector prev = pts[0].p;
+    const SCurvePt *prev = pts.First();
     double tprev = 0;
     double t = 0;
     double tnext = 0;
@@ -817,9 +817,18 @@ void SCurve::RemoveShortSegments(SSurface *srfA, SSurface *srfB) {
     for(i = 1; i < pts.n - 1; i++) {
         SCurvePt *sct = &(pts[i]),
                  *scn = &(pts[i+1]);
-
         if(sct->vertex) {
-            prev = sct->p;
+            prev = sct;
+            continue;
+        }
+
+        // Don't collapse a curved span between two vertices to one chord.
+        // A straight Boolean edge can already join those same vertices.
+        if(isExact && exact.deg > 1 && prev->vertex && scn->vertex &&
+           !prev->p.Equals(scn->p) &&
+           sct->p.DistanceToLine(prev->p, scn->p.Minus(prev->p)) > LENGTH_EPS)
+        {
+            prev = sct;
             continue;
         }
 
@@ -827,12 +836,12 @@ void SCurve::RemoveShortSegments(SSurface *srfA, SSurface *srfB) {
         // deliberately regardless of chord tolerance (ex: small circles)
         tprev = t = tnext = 0;
         if (isExact) {
-            exact.ClosestPointTo(prev, &tprev, /*mustconverge=*/ true);
+            exact.ClosestPointTo(prev->p, &tprev, /*mustconverge=*/ true);
             exact.ClosestPointTo(sct->p, &t, /*mustconverge=*/ true);
             exact.ClosestPointTo(scn->p, &tnext, /*mustconverge=*/ true);
         }
         if ( (t - tprev > 0.05) && (tnext - t > 0.05) ) {
-            prev = sct->p;
+            prev = sct;
             continue;
         }
 
@@ -846,7 +855,7 @@ void SCurve::RemoveShortSegments(SSurface *srfA, SSurface *srfB) {
         for(a = 0; a < 2; a++) {
             SSurface *srf = (a == 0) ? srfA : srfB;
             Vector puv, nuv;
-            srf->ClosestPointTo(prev,   &(puv.x), &(puv.y));
+            srf->ClosestPointTo(prev->p, &(puv.x), &(puv.y));
             srf->ClosestPointTo(scn->p, &(nuv.x), &(nuv.y));
 
             if(srf->ChordToleranceForEdge(nuv, puv) > SS.ChordTolMm() ) {
@@ -855,7 +864,7 @@ void SCurve::RemoveShortSegments(SSurface *srfA, SSurface *srfB) {
         }
 
         if(mustKeep) {
-            prev = sct->p;
+            prev = sct;
         } else {
             sct->tag = 1;
             // and prev is unchanged, since there's no longer any point

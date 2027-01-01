@@ -2,11 +2,8 @@
 
 #include "harness.h"
 
-// The cutter's flat face meets the same cone patch along two lines. One is
-// already a trim of the cutter. The other crosses the middle of the face and
-// must be found by marching, or the resulting shell won't close.
-TEST_CASE(normal_watertight_volume) {
-    CHECK_LOAD("normal.slvs");
+static void CheckConeCut(Test::Helper *helper, const char *fixture, double angle) {
+    CHECK_LOAD(fixture);
 
     Group *g = SK.GetGroup(SS.GW.activeGroup);
     CHECK_FALSE(g->booleanFailed);
@@ -24,12 +21,36 @@ TEST_CASE(normal_watertight_volume) {
     CHECK_FALSE(leaks);
     CHECK_TRUE(noEdges);
 
-    // At height z the removed circular segment has area z^2 times the
-    // difference between a 60-degree sector and its triangle at unit radius.
-    // Integrate from z = 10 to z = 20, and allow for chord tolerance.
+    // The original cone has horizontal caps. The cut leaves a tilted plane
+    // even when the removed volume is smaller than the tessellation error.
+    bool hasCutFace = std::any_of(g->runningShell.surface.begin(), g->runningShell.surface.end(),
+                                 [](const SSurface &srf) {
+        if(srf.trim.IsEmpty() || srf.degm != 1 || srf.degn != 1) return false;
+        return fabs(srf.NormalAt(0.5, 0.5).WithMagnitude(1).z) < 0.99;
+    });
+    CHECK_TRUE(hasCutFace);
+
+    // Integrate the removed circular segment area z^2*(angle - sin(angle))/2
+    // from z = 10 to z = 20. The rims can be tessellated differently after
+    // the cut, so allow at least 1 mm^3 of volume error.
     Group *prev = g->PreviousGroup(&SK);
     prev->GenerateDisplayItems();
     double removed = prev->displayMesh.CalculateVolume() - m->CalculateVolume();
-    double expected = (PI/6 - sqrt(3.0)/4)*(8000 - 1000)/3;
-    CHECK_TRUE(fabs(removed/expected - 1) < 0.05);
+    double expected = (angle - sin(angle))*(8000 - 1000)/6;
+    CHECK_TRUE(fabs(removed - expected) < max(1.0, 0.05*expected));
+}
+
+// The cutter's flat face meets the same cone patch along two lines. One is
+// already a trim of the cutter. The other crosses the middle of the face and
+// must be found by marching, or the resulting shell won't close.
+TEST_CASE(normal_watertight_volume) {
+    CheckConeCut(helper, "normal.slvs", PI/3);
+}
+
+// Each rim has just one sample between the two split points. Removing it
+// makes the rim arc coincide with the straight edge of the cut face.
+TEST_CASE(near_tangent_watertight_volume) {
+    SS.chordTol = 0.1;
+    SS.maxSegments = 20;
+    CheckConeCut(helper, "near-tangent.slvs", 2*PI/180);
 }
