@@ -174,6 +174,22 @@ jobs:
       run: |
         curl https://solvespace.com/pull-webver.pl?key=${WEB_SITE_PING_KEY}
 
+  build_release_android:
+    needs: [test_ubuntu, test_windows, test_macos]
+    name: Build Release Android
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v6
+    - name: Install Dependencies
+      run: .github/scripts/install-droid.sh
+    - name: Build & Pack
+      run: .github/scripts/build-droid.sh
+    - name: Upload artifact
+      uses: actions/upload-artifact@v6
+      with:
+        name: android
+        path: build/bin/solvespace_android_arm64-v8a.apk
+
   # deploy_snap_amd64:
   #   needs: [test_ubuntu, test_windows, test_macos]
   #   name: Deploy AMD64 Snap
@@ -213,6 +229,7 @@ jobs:
       - build_release_windows_x64
       - build_release_windows_openmp_x64
       - build_release_macos
+      - build_release_android
     if: "!cancelled() && github.event_name == 'release'"
     runs-on: ubuntu-latest
     steps:
@@ -228,3 +245,4 @@ jobs:
           windows_single_core_x64/solvespace_single_core_x64.exe
           windows_x64/solvespace_x64.exe
           macos/SolveSpace.dmg
+          android/solvespace_android_arm64-v8a.apk
