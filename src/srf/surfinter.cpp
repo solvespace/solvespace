@@ -1230,7 +1230,9 @@ bool SSurface::ContainsPlaneCurve(SCurve *sc) const {
 //-----------------------------------------------------------------------------
 bool SSurface::PointOnPatch(Vector p, double tol) {
     double u, v;
-    ClosestPointTo(p, &u, &v, /*mustConverge=*/false);
+    // Snapping to a corner farther away than tol would make a point on
+    // the patch appear to be off it when clipping an intersection curve.
+    ClosestPointTo(p, &u, &v, /*mustConverge=*/false, /*cornerTol=*/tol);
     if(u < -tol || u > 1 + tol ||
        v < -tol || v > 1 + tol)
     {

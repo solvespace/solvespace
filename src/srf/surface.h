@@ -359,7 +359,8 @@ public:
                                         SSurface *sorig);
 
     void ClosestPointTo(Vector p, Point2d *puv, bool mustConverge=true);
-    void ClosestPointTo(Vector p, double *u, double *v, bool mustConverge=true);
+    void ClosestPointTo(Vector p, double *u, double *v, bool mustConverge=true,
+                        double cornerTol=LENGTH_EPS);
     bool ClosestPointNewton(Vector p, double *u, double *v, bool mustConverge=true) const;
 
     bool EdgeCurveIntersection(double *u, double *v, SBezier *curve) const;

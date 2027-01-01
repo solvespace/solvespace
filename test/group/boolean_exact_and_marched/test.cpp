@@ -54,3 +54,8 @@ TEST_CASE(near_tangent_watertight_volume) {
     SS.maxSegments = 20;
     CheckConeCut(helper, "near-tangent.slvs", 2*PI/180);
 }
+
+// One of the two intersections lies on the seam between cone patches.
+TEST_CASE(at_patch_seam_watertight_volume) {
+    CheckConeCut(helper, "at-patch-seam.slvs", PI/4);
+}

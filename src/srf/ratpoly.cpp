@@ -510,15 +510,16 @@ void SSurface::ClosestPointTo(Vector p, Point2d *puv, bool mustConverge) {
     ClosestPointTo(p, &(puv->x), &(puv->y), mustConverge);
 }
 
-void SSurface::ClosestPointTo(Vector p, double *u, double *v, bool mustConverge) {
+void SSurface::ClosestPointTo(Vector p, double *u, double *v, bool mustConverge,
+                              double cornerTol) {
     // A few special cases first; when control points are coincident the
     // derivative goes to zero at the control points, and would result in
     // nonconvergence. We avoid that here, and also guarantee a consistent
     // (u, v) (of the infinitely many possible in one parameter).
-    if(p.Equals(ctrl[0]   [0]   )) { *u = 0; *v = 0; return; }
-    if(p.Equals(ctrl[degm][0]   )) { *u = 1; *v = 0; return; }
-    if(p.Equals(ctrl[degm][degn])) { *u = 1; *v = 1; return; }
-    if(p.Equals(ctrl[0]   [degn])) { *u = 0; *v = 1; return; }
+    if(p.Equals(ctrl[0]   [0],    cornerTol)) { *u = 0; *v = 0; return; }
+    if(p.Equals(ctrl[degm][0],    cornerTol)) { *u = 1; *v = 0; return; }
+    if(p.Equals(ctrl[degm][degn], cornerTol)) { *u = 1; *v = 1; return; }
+    if(p.Equals(ctrl[0]   [degn], cornerTol)) { *u = 0; *v = 1; return; }
 
     // And planes are trivial, so don't waste time iterating over those.
     if(degm == 1 && degn == 1) {
