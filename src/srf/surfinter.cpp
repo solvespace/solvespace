@@ -14,22 +14,33 @@ extern int FLAG;
 //-----------------------------------------------------------------------------
 // The index of the point of sc's pwl at p, a point on the curve. If there is
 // none there, one is inserted in the segment p falls on, as a vertex so that
-// cleanup leaves it.
+// cleanup leaves it. If the exact curve parameter is known, use it to select
+// the chord even if another part of the curve passes close to p.
 //-----------------------------------------------------------------------------
-static int PwlIndexAt(SCurve *sc, Vector p) {
+static int PwlIndexAt(SCurve *sc, Vector p, double param = -1) {
     for(int i = 0; i < sc->pts.n; i++) {
         if(sc->pts[i].p.Equals(p)) return i;
     }
     int best = -1;
-    double bestDist = VERY_POSITIVE;
-    for(int i = 0; i + 1 < sc->pts.n; i++) {
-        Vector a = sc->pts[i].p, d = sc->pts[i + 1].p.Minus(a);
-        double t = (p.Minus(a)).DivProjected(d);
-        if(t < 0 || t > 1) continue;
-        double dist = p.DistanceToLine(a, d);
-        if(dist < bestDist) {
+    if(param >= 0) {
+        best = 0;
+        for(int i = 1; i < sc->pts.n - 1; i++) {
+            double t;
+            sc->exact.ClosestPointTo(sc->pts[i].p, &t, /*mustConverge=*/false);
+            if(param < t) break;
             best = i;
-            bestDist = dist;
+        }
+    } else {
+        double bestDist = VERY_POSITIVE;
+        for(int i = 0; i + 1 < sc->pts.n; i++) {
+            Vector a = sc->pts[i].p, d = sc->pts[i + 1].p.Minus(a);
+            double t = (p.Minus(a)).DivProjected(d);
+            if(t < 0 || t > 1) continue;
+            double dist = p.DistanceToLine(a, d);
+            if(dist < bestDist) {
+                best = i;
+                bestDist = dist;
+            }
         }
     }
     if(best < 0) return -1;
@@ -47,6 +58,91 @@ static int PwlIndexAt(SCurve *sc, Vector p) {
     sc->pts.Clear();
     sc->pts = pts;
     return best + 1;
+}
+
+struct ExactTrim {
+    SCurve *curve;
+    Vector start, finish;
+    double t0, t1;
+    BBox bounds;
+
+    // Parameter of a point on this trim, or -1 if the trim doesn't contain it.
+    double ParameterOf(Vector p) const {
+        if(p.Equals(start)) return t0;
+        if(p.Equals(finish)) return t1;
+        double t;
+        curve->exact.ClosestPointTo(p, &t, /*mustConverge=*/false);
+        return t0 < t && t < t1 && curve->exact.PointAt(t).Equals(p) ? t : -1;
+    }
+};
+
+static std::vector<ExactTrim> ExactTrims(SShell *shell, SShell *copies) {
+    std::vector<ExactTrim> trims;
+    for(const SSurface &face : shell->surface) {
+        for(const STrimBy &trim : face.trim) {
+            SCurve *curve = copies->curve.FindById(shell->curve.FindById(trim.curve)->newH);
+            if(!curve->isExact || curve->exact.deg < 2 || curve->pts.n < 2) continue;
+
+            Vector start  = trim.backwards ? trim.finish : trim.start;
+            Vector finish = trim.backwards ? trim.start : trim.finish;
+            ExactTrim span = {curve, start, finish, 0, 1, {}};
+            if(!start.Equals(curve->pts.First()->p))
+                curve->exact.ClosestPointTo(start, &span.t0, /*mustConverge=*/false);
+            if(!finish.Equals(curve->pts.Last()->p))
+                curve->exact.ClosestPointTo(finish, &span.t1, /*mustConverge=*/false);
+            curve->GetAxisAlignedBounding(&span.bounds.maxp, &span.bounds.minp);
+            if(0 <= span.t0 && span.t0 < span.t1 && span.t1 <= 1) trims.push_back(span);
+        }
+    }
+    return trims;
+}
+
+static bool TrimsOverlap(const ExactTrim &a, const ExactTrim &b) {
+    if(Vector::BoundingBoxesDisjoint(a.bounds.maxp, a.bounds.minp,
+                                     b.bounds.maxp, b.bounds.minp)) return false;
+
+    // The ends of an overlap are trim endpoints. Check inside that interval
+    // as well, so curves that only cross or meet at the ends don't share points.
+    double first = a.t1, last = a.t0;
+    for(Vector p : {a.start, a.finish, b.start, b.finish}) {
+        double t = a.ParameterOf(p);
+        if(t < 0 || b.ParameterOf(p) < 0) continue;
+        first = min(first, t);
+        last = max(last, t);
+    }
+    if(first >= last) return false;
+    return b.ParameterOf(a.curve->exact.PointAt((2*first + last)/3)) >= 0 &&
+           b.ParameterOf(a.curve->exact.PointAt((first + 2*last)/3)) >= 0;
+}
+
+static void ShareTrimPoints(const ExactTrim &from, const ExactTrim &to) {
+    bool inTrim = false;
+    for(const SCurvePt &pt : from.curve->pts) {
+        if(pt.p.Equals(from.start)) inTrim = true;
+        if(!inTrim) continue;
+
+        double t = to.ParameterOf(pt.p);
+        if(t >= 0) {
+            int index = PwlIndexAt(to.curve, pt.p, t);
+            if(index >= 0) to.curve->pts[index].vertex = true;
+        }
+        if(pt.p.Equals(from.finish)) break;
+    }
+}
+
+// The same curve can have different sample points on its two sides, e.g.
+// where cylinders with different seams meet. Share the samples on the split
+// copies, including the points added by splitting. Do this before generating
+// intersection curves so they can follow the synchronized trims.
+void SShell::ShareOverlappingTrims(SShell *a, SShell *b) {
+    const auto trimsA = ExactTrims(a, this), trimsB = ExactTrims(b, this);
+    for(const ExactTrim &ta : trimsA) {
+        for(const ExactTrim &tb : trimsB) {
+            if(ta.curve == tb.curve || !TrimsOverlap(ta, tb)) continue;
+            ShareTrimPoints(ta, tb);
+            ShareTrimPoints(tb, ta);
+        }
+    }
 }
 
 //-----------------------------------------------------------------------------

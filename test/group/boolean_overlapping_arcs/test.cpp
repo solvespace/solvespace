@@ -1,0 +1,54 @@
+#include "solvespace.h"
+
+#include "harness.h"
+
+static void CheckWatertightVolume(Test::Helper *helper, const char *fixture, double volume) {
+    CHECK_LOAD(fixture);
+
+    Group *g = SK.GetGroup(SS.GW.activeGroup);
+    CHECK_FALSE(g->booleanFailed);
+    g->GenerateDisplayItems();
+    SMesh *m = &g->displayMesh;
+    CHECK_FALSE(m->l.IsEmpty());
+
+    SEdgeList el = {};
+    bool inters, leaks;
+    SKdNode::From(m)->MakeCertainEdgesInto(&el,
+        EdgeKind::NAKED_OR_SELF_INTER, /*coplanarIsInter=*/true, &inters, &leaks);
+    // Free the edge list before checking; CHECK_* returns from the test case
+    // on failure, and the leaked list would bury the failure that matters.
+    bool noEdges = el.l.IsEmpty();
+    el.Clear();
+    CHECK_FALSE(inters);
+    CHECK_FALSE(leaks);
+    CHECK_TRUE(noEdges);
+
+    // Allow for the chord tolerance, rather than expecting this mesh exactly.
+    CHECK_TRUE(fabs(m->CalculateVolume()/volume - 1) < 0.01);
+}
+
+// The arcs where two cylinders meet have different seams and need to share
+// samples along the portions that overlap.
+TEST_CASE(normal_watertight_volume) {
+    CheckWatertightVolume(helper, "normal.slvs", 128400);
+}
+
+// Sharing the samples of two identical cubic arches must not move the far
+// endpoint onto the first chord. The arch encloses 90 mm² and is extruded
+// 10 mm in each of the two touching solids.
+TEST_CASE(cubic_trim_union_watertight_volume) {
+    CheckWatertightVolume(helper, "cubic-trim-union.slvs", 1800);
+}
+
+// The upper arch is two pieces of the lower cubic, split at t = 0.37.
+// They trace the same shape but their polyline samples don't line up.
+TEST_CASE(split_cubic_trim_union_watertight_volume) {
+    CheckWatertightVolume(helper, "split-cubic-trim-union.slvs", 1800);
+}
+
+// A wholly removed sector leaves behind a curve that no surviving face uses.
+// It must not split the join between the two later sectors. The distant box
+// contributes 1000 mm³ and the two live 45° sectors contribute 250π mm³.
+TEST_CASE(deleted_arc_seam_watertight_volume) {
+    CheckWatertightVolume(helper, "deleted-arc-seam.slvs", 1000 + 250*PI);
+}
