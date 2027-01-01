@@ -71,6 +71,7 @@ set(testsuite_SOURCES
     request/ttf_text/test.cpp
     request/workplane/test.cpp
     group/boolean_coplanar_union/test.cpp
+    group/boolean_curves_apart/test.cpp
     group/boolean_face_split_at_vertex/test.cpp
     group/boolean_knife_edge/test.cpp
     group/boolean_near_tangent_cylinders/test.cpp
@@ -96,6 +97,7 @@ set(testsuite_SOURCES
     group/boolean_ray_near_miss/test.cpp
     group/boolean_ray_near_trim_edge/test.cpp
     group/boolean_march_past_bend/test.cpp
+    group/boolean_march_leftover_point/test.cpp
     group/boolean_near_tangent_walls/test.cpp
     group/link/test.cpp
     group/translate_asy/test.cpp

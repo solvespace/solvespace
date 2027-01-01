@@ -962,7 +962,15 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
             }
         }
 
-        while(mpl.n >= 2) {
+        // Each curve uses up two of the points. But the intersection may go on
+        // past the point where one curve ends, as where it runs along a trim
+        // of one surface and then continues inside it. That leaves a point
+        // over, so march from there to one that's been used already.
+        List<MarchPoint> all = {};
+        for(MarchPoint &mp : mpl) all.Add(&mp);
+
+        while(mpl.n >= 2 || (mpl.n == 1 && all.n >= 2)) {
+            bool leftover = (mpl.n == 1);
             SCurve sc = {};
             sc.surfA = h;
             sc.surfB = b->h;
@@ -976,14 +984,20 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
             mpl[0].tag = 1;
             mpl.RemoveTagged();
 
-            bool reached = MarchIntersection(b, start, startv, fromTangent, &mpl, &sc.pts);
+            bool reached = MarchIntersection(b, start, startv, fromTangent,
+                                             leftover ? &all : &mpl, &sc.pts);
             mpl.RemoveTagged();
+            if(!reached) {
+                // We went the wrong way, or there's no curve from here.
+                sc.Clear();
+                continue;
+            }
 
             // And now we split and insert the curve; if it follows an existing
             // one, then that's split already.
             SCurve split;
-            if(reached && (FollowMarchedCurve(this, agnstA, b, into, &sc.pts) ||
-                           FollowMarchedCurve(b, agnstB, this, into, &sc.pts)))
+            if(FollowMarchedCurve(this, agnstA, b, into, &sc.pts) ||
+               FollowMarchedCurve(b, agnstB, this, into, &sc.pts))
             {
                 split = sc;
             } else {
@@ -996,6 +1010,7 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
             }
         }
         mpl.Clear();
+        all.Clear();
         spl.Clear();
     }
 }
@@ -1081,6 +1096,16 @@ double SSurface::EndOfCurveOnPatch(const SBezier *sb, double ton, double toff) {
             ton = tm;
         } else {
             toff = tm;
+        }
+    }
+    // ClosestPointTo() returns the corner itself for any point within LENGTH_EPS
+    // of it, so where the curve ends at a corner we stopped that far short.
+    Vector end = sb->PointAt(ton);
+    for(int i = 0; i <= degm; i += degm) {
+        for(int j = 0; j <= degn; j += degn) {
+            if(end.Equals(ctrl[i][j], 2*LENGTH_EPS)) {
+                sb->ClosestPointTo(ctrl[i][j], &ton);
+            }
         }
     }
     return ton;

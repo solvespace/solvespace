@@ -859,6 +859,100 @@ void SShell::MakeFromAssemblyOf(SShell *a, SShell *b) {
     RewriteSurfaceHandlesForCurves(a, b);
 }
 
+//-----------------------------------------------------------------------------
+// Two different curves between the same two points may both get simplified to
+// the same line. A narrow strip of a surface between them would then have no
+// width, and the trim polygon couldn't be assembled. So look for piecewise
+// linear segments that coincide but whose curves don't, and give each of them
+// the point in the middle of its curve.
+//-----------------------------------------------------------------------------
+struct PwlSegment {
+    SCurve *sc;
+    int     pt;     // the segment ends at this point of the curve
+    Vector  a, b;
+    double  key;
+    Vector  mid;
+    bool    split;
+};
+
+static bool SegmentBefore(const PwlSegment &a, const PwlSegment &b) {
+    return a.key < b.key;
+}
+
+// Find the point of the curve nearest the middle of the segment, if there's one
+// close enough that the curve doesn't go somewhere else entirely.
+static bool FindMiddle(PwlSegment *sg, SShell *a, SShell *b) {
+    Vector m = (sg->a.Plus(sg->b)).ScaledBy(0.5);
+    SCurve *sc = sg->sc;
+    if(sc->isExact) {
+        double t;
+        sc->exact.ClosestPointTo(m, &t, /*mustConverge=*/false);
+        sg->mid = sc->exact.PointAt(t);
+    } else {
+        SSurface *srfA = sc->GetSurfaceA(a, b), *srfB = sc->GetSurfaceB(a, b);
+        sg->mid = srfA->ClosestPointOnThisAndSurface(srfB, m);
+        Point2d pa, pb;
+        srfA->ClosestPointTo(sg->mid, &pa, /*mustConverge=*/false);
+        srfB->ClosestPointTo(sg->mid, &pb, /*mustConverge=*/false);
+        if(!srfA->PointAt(pa).Equals(srfB->PointAt(pb))) return false;
+    }
+    return sg->mid.Minus(m).Magnitude() < sg->a.Minus(sg->b).Magnitude()/2;
+}
+
+static void KeepCurvesApart(IdList<SCurve,hSCurve> *curves, SShell *a, SShell *b) {
+    std::vector<PwlSegment> segs;
+    for(SCurve &sc : *curves) {
+        for(int i = 1; i < sc.pts.n; i++) {
+            PwlSegment sg = {};
+            sg.sc = &sc;
+            sg.pt = i;
+            sg.a = sc.pts[i-1].p;
+            sg.b = sc.pts[i].p;
+            // Segments that coincide have the same key, in either direction.
+            Vector sum = sg.a.Plus(sg.b);
+            sg.key = sum.x + 0.7*sum.y + 0.4*sum.z;
+            segs.push_back(sg);
+        }
+    }
+    std::sort(segs.begin(), segs.end(), SegmentBefore);
+
+    for(size_t i = 0; i < segs.size(); i++) {
+        PwlSegment *si = &segs[i];
+        for(size_t j = i + 1; j < segs.size(); j++) {
+            PwlSegment *sj = &segs[j];
+            if(sj->key > si->key + 10*LENGTH_EPS) break;
+            if(!(si->a.Equals(sj->a) && si->b.Equals(sj->b)) &&
+               !(si->a.Equals(sj->b) && si->b.Equals(sj->a))) continue;
+            if(!FindMiddle(si, a, b) || !FindMiddle(sj, a, b)) continue;
+            if(si->mid.Equals(sj->mid)) continue;
+            si->split = true;
+            sj->split = true;
+        }
+    }
+
+    std::vector<PwlSegment> apart;
+    for(PwlSegment &sg : segs) {
+        if(sg.split) apart.push_back(sg);
+    }
+    if(apart.empty()) return;
+
+    for(SCurve &sc : *curves) {
+        List<SCurvePt> pts = {};
+        for(int i = 0; i < sc.pts.n; i++) {
+            for(PwlSegment &sg : apart) {
+                if(sg.sc != &sc || sg.pt != i) continue;
+                SCurvePt scpt = {};
+                scpt.p = sg.mid;
+                scpt.vertex = true;
+                pts.Add(&scpt);
+            }
+            pts.Add(&(sc.pts[i]));
+        }
+        sc.pts.Clear();
+        sc.pts = pts;
+    }
+}
+
 void SShell::MakeFromBoolean(SShell *a, SShell *b, SSurface::CombineAs type) {
     booleanFailed = false;
 
@@ -881,6 +975,7 @@ void SShell::MakeFromBoolean(SShell *a, SShell *b, SSurface::CombineAs type) {
 
         sc.RemoveShortSegments(srfA, srfB);
     }
+    KeepCurvesApart(&curve, a, b);
 
     // And clean up the piecewise linear things we made as a calculation aid
     a->CleanupAfterBoolean();
