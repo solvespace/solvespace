@@ -68,6 +68,22 @@ static void FindVertsOnCurve(List<SInter> *l, const SCurve *curve, SShell *sh) {
 }
 
 //-----------------------------------------------------------------------------
+// Is everything between a and b within LENGTH_EPS of the surface, so that they
+// can't be told apart as the place where a curve crosses it?
+//-----------------------------------------------------------------------------
+static bool SameCrossing(SSurface *srf, Vector a, Vector b) {
+    if(a.Minus(b).Magnitude() > SS.ChordTolMm()) return false;
+    for(int i = 1; i <= 2; i++) {
+        Vector p = a.Plus((b.Minus(a)).ScaledBy(i / 2.0));
+        Point2d puv;
+        srf->ClosestPointTo(p, &puv, /*mustConverge=*/false);
+        Vector n = srf->NormalAt(puv).WithMagnitude(1);
+        if(fabs((p.Minus(srf->PointAt(puv))).Dot(n)) > LENGTH_EPS) return false;
+    }
+    return true;
+}
+
+//-----------------------------------------------------------------------------
 // Take our original pwl curve. Wherever an edge intersects a surface within
 // either agnstA or agnstB, split the piecewise linear element. Then refine
 // the intersection so that it lies on all three relevant surfaces: the
@@ -161,6 +177,15 @@ SCurve SCurve::MakeCopySplitAgainst(SShell *agnstA, SShell *agnstB,
                 // doesn't belong on this segment, and inserting it here would
                 // make the curve fold back on itself. Drop it.
                 if((refined.Minus(pi->p)).MagSquared() > ((p->p).Minus(prev.p)).MagSquared()) {
+                    pi->tag = 1;
+                    continue;
+                }
+                // Where the surface is tangent to one of the surfaces that the
+                // curve is on, any point near the crossing is on all three.
+                // If the segment ends at the crossing, then don't split it again.
+                if(!isExact && (SameCrossing(pi->srf, refined, prev.p) ||
+                                SameCrossing(pi->srf, refined, p->p)))
+                {
                     pi->tag = 1;
                     continue;
                 }

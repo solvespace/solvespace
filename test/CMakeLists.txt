@@ -72,6 +72,7 @@ set(testsuite_SOURCES
     request/workplane/test.cpp
     group/boolean_coplanar_union/test.cpp
     group/boolean_face_split_at_vertex/test.cpp
+    group/boolean_same_crossing/test.cpp
     group/boolean_knife_edge/test.cpp
     group/boolean_near_tangent_cylinders/test.cpp
     group/boolean_tangent_crossing/test.cpp
