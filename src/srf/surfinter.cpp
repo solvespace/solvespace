@@ -1048,22 +1048,23 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
 
                 SInter *si;
                 for(si = lsi.First(); si; si = lsi.NextAfter(si)) {
-                    Vector p = si->p;
-                    double u, v;
-                    srfB->ClosestPointTo(p, &u, &v);
-                    if(sc->isExact) {
-                        srfB->PointOnCurve(&(sc->exact), &u, &v);
-                    } else {
-                        srfB->PointOnSurfaces(srfA, other, &u, &v);
+                    Point2d uv;
+                    if(!sc->isExact || !srfB->RefinePlaneCrossing(sc->exact, se->a, se->b, &uv)) {
+                        srfB->ClosestPointTo(si->p, &uv);
+                        if(sc->isExact) {
+                            srfB->PointOnCurve(&(sc->exact), &uv.x, &uv.y);
+                        } else {
+                            srfB->PointOnSurfaces(srfA, other, &uv.x, &uv.y);
+                        }
                     }
-                    p = srfB->PointAt(u, v);
+                    Vector p = srfB->PointAt(uv);
                     if(!spl.ContainsPoint(p)) {
                         SPoint sp;
                         sp.p = p;
                         // We also need the edge normal, so that we know in
                         // which direction to march.
-                        srfA->ClosestPointTo(p, &u, &v);
-                        Vector n = srfA->NormalAt(u, v);
+                        srfA->ClosestPointTo(p, &uv);
+                        Vector n = srfA->NormalAt(uv);
                         sp.auxv = n.Cross((se->b).Minus(se->a));
                         sp.auxv = (sp.auxv).WithMagnitude(1);
 

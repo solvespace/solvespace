@@ -151,8 +151,12 @@ SCurve SCurve::MakeCopySplitAgainst(SShell *agnstA, SShell *agnstB,
                 // to within EPS is important to match the ends of different chopped trim curves.
                 // The general 3-surface intersection fails to refine for trims where surfaces
                 // are tangent at the curve, but those trims are usually exact, so…
+                bool bracketed = false;
                 if(isExact) {
-                    (pi->srf)->PointOnCurve(&exact, &(puv.x), &(puv.y));
+                    bracketed = pi->srf->RefinePlaneCrossing(exact, prev.p, p->p, &puv);
+                    if(!bracketed) {
+                        (pi->srf)->PointOnCurve(&exact, &(puv.x), &(puv.y));
+                    }
                 } else {
                     (pi->srf)->PointOnSurfaces(srfA, srfB, &(puv.x), &(puv.y));
                 }
@@ -161,8 +165,10 @@ SCurve SCurve::MakeCopySplitAgainst(SShell *agnstA, SShell *agnstB,
                 // just misses it. Then there's nothing nearby to refine to, and
                 // we end up at some other place on the curve. That point
                 // doesn't belong on this segment, and inserting it here would
-                // make the curve fold back on itself. Drop it.
-                if((refined.Minus(pi->p)).MagSquared() > ((p->p).Minus(prev.p)).MagSquared()) {
+                // make the curve fold back on itself. A bracketed hit is
+                // already known to lie in this span.
+                if(!bracketed &&
+                   (refined.Minus(pi->p)).MagSquared() > ((p->p).Minus(prev.p)).MagSquared()) {
                     pi->tag = 1;
                     continue;
                 }

@@ -46,9 +46,8 @@ TEST_CASE(split_cubic_trim_union_watertight_volume) {
     CheckWatertightVolume(helper, "split-cubic-trim-union.slvs", 1800);
 }
 
-// A tilted plane cuts the tip of a cubic arch between its original samples.
-TEST_CASE(shallow_cubic_cut_watertight_volume) {
-    CheckWatertightVolume(helper, "shallow-cubic-cut.slvs", 900);
+static void CheckShallowCubicCut(Test::Helper *helper, const char *fixture) {
+    CheckWatertightVolume(helper, fixture, 900);
     if(helper->failCount != 0) return;
 
     // The cut removes less than the volume error from approximating the arc;
@@ -59,6 +58,19 @@ TEST_CASE(shallow_cubic_cut_watertight_volume) {
                srf.NormalAt(0.5, 0.5).WithMagnitude(1).y > 0.99;
     });
     CHECK_TRUE(hasCutFace);
+}
+
+// A tilted plane cuts the tip of a cubic arch between its original samples.
+TEST_CASE(shallow_cubic_cut_watertight_volume) {
+    CheckShallowCubicCut(helper, "shallow-cubic-cut.slvs");
+}
+
+// A sample near one crossing makes both chord hits refine to the same root
+// unless refinement stays within the exact curve interval for each chord.
+TEST_CASE(shallow_cubic_bracketed_crossings_watertight_volume) {
+    SS.chordTol = 0.1;
+    SS.maxSegments = 20;
+    CheckShallowCubicCut(helper, "shallow-cubic-bracketed-crossings.slvs");
 }
 
 // A wholly removed sector leaves behind a curve that no surviving face uses.

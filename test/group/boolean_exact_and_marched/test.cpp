@@ -63,6 +63,14 @@ TEST_CASE(near_tangent_between_samples_watertight_volume) {
     CheckConeCut(helper, "near-tangent-between-samples.slvs", 2*PI/180);
 }
 
+// The two chord hits are both close to one crossing of the exact rim. Each
+// hit must refine within its own span so that the other crossing isn't lost.
+TEST_CASE(near_tangent_bracketed_crossings_watertight_volume) {
+    SS.chordTol = 0.1;
+    SS.maxSegments = 20;
+    CheckConeCut(helper, "near-tangent-bracketed-crossings.slvs", 2*PI/180);
+}
+
 // One of the two intersections lies on the seam between cone patches.
 TEST_CASE(at_patch_seam_watertight_volume) {
     CheckConeCut(helper, "at-patch-seam.slvs", PI/4);
