@@ -206,6 +206,8 @@ public:
     // therefore must get new hSCurves assigned. For the curves in A and B,
     // we use newH to record their new handle in C.
     hSCurve         newH;
+    // While generating intersections, the curve in C supplying this polyline.
+    hSCurve         pwlSource = {};
     enum class Source : uint32_t {
         A             = 100,
         B             = 200,
@@ -332,7 +334,7 @@ public:
     bool MarchIntersection(SSurface *b, Vector start, Vector startv,
                            bool fromTangent, List<MarchPoint> *ends,
                            List<SCurvePt> *pts);
-    void AddExactIntersectionCurve(SBezier *sb, SSurface *srfB,
+    bool AddExactIntersectionCurve(SBezier *sb, SSurface *srfB,
                           SShell *agnstA, SShell *agnstB, SShell *into,
                                    hSCurve onCurve = {});
 
@@ -357,13 +359,15 @@ public:
                                         SSurface *sorig);
 
     void ClosestPointTo(Vector p, Point2d *puv, bool mustConverge=true);
-    void ClosestPointTo(Vector p, double *u, double *v, bool mustConverge=true);
+    void ClosestPointTo(Vector p, double *u, double *v, bool mustConverge=true,
+                        double cornerTol=LENGTH_EPS);
     bool ClosestPointNewton(Vector p, double *u, double *v, bool mustConverge=true) const;
 
     bool EdgeCurveIntersection(double *u, double *v, SBezier *curve) const;
     bool PointIntersectingLine(Vector p0, Vector p1, double *u, double *v) const;
     Vector ClosestPointOnThisAndSurface(SSurface *srf2, Vector p);
     void PointOnSurfaces(SSurface *s1, SSurface *s2, double *u, double *v);
+    bool RefinePlaneCrossing(const SBezier &curve, Vector a, Vector b, Point2d *uv);
     void PointOnCurve(const SBezier *curve, double *up, double *vp);
     Vector PointAt(double u, double v) const;
     Vector PointAt(Point2d puv) const;
@@ -433,6 +437,7 @@ public:
     void MakeFromIntersectionOf(SShell *a, SShell *b);
     void MakeFromBoolean(SShell *a, SShell *b, SSurface::CombineAs type);
     void CopyCurvesSplitAgainst(bool opA, SShell *agnst, SShell *into);
+    void ShareOverlappingTrims(SShell *a, SShell *b);
     void CopySurfacesTrimAgainst(SShell *sha, SShell *shb, SShell *into, SSurface::CombineAs type);
     void MakeIntersectionCurvesAgainst(SShell *against, SShell *into);
     void MakeClassifyingBsps(SShell *useCurvesFrom);

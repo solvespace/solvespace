@@ -42,3 +42,79 @@ TEST_CASE(normal_watertight_volume) {
     double removed = prev->displayMesh.CalculateVolume() - m->CalculateVolume();
     CHECK_TRUE(fabs(removed/610.4 - 1) < 0.1);
 }
+
+static bool MatchesPwlSpan(const SCurve &source, const SCurve &piece) {
+    auto next = std::find_if(source.pts.begin(), source.pts.end(), [&](const SCurvePt &pt) {
+        return pt.p.EqualsExactly(piece.pts.First()->p);
+    });
+    for(const SCurvePt &pt : piece.pts) {
+        if(next == source.pts.end() || !pt.p.EqualsExactly(next->p) || pt.vertex != next->vertex) {
+            return false;
+        }
+        next++;
+    }
+    return true;
+}
+
+static void CheckSharedPwl(Test::Helper *helper, bool shortFirst) {
+    double savedChordTol = SS.chordTolCalculated;
+    SS.chordTolCalculated = 0.02;
+    SShell planes = {}, cones = {}, into = {};
+    SSurface plane = SSurface::FromPlane({-1, -1, 1}, {3, 0, 0}, {0, 3, 0});
+    SSurface *face = planes.surface.FindById(planes.surface.AddAndAssignId(&plane));
+
+    const double w = sqrt(0.5);
+    SCurve arc = {};
+    arc.isExact = true;
+    arc.surfA = arc.surfB = face->h;
+    arc.exact = SBezier::From(Vector4::From(1, 1, 0, 1), Vector4::From(w, w, w, w),
+                              Vector4::From(1, 0, 1, 1));
+    arc.exact.MakePwlInto(&arc.pts);
+    hSCurve h = planes.curve.AddAndAssignId(&arc);
+    STrimBy trim = STrimBy::EntireCurve(&planes, h, /*backwards=*/false);
+    face->trim.Add(&trim);
+
+    SCurve copy = SCurve::FromTransformationOf(&arc, {}, Quaternion::IDENTITY, 1);
+    copy.source = SCurve::Source::B;
+    hSCurve source = into.curve.AddAndAssignId(&copy);
+    planes.curve.FindById(h)->newH = source;
+
+    // Each cone patch meets the plane along part of the same arc. The short
+    // patch's ends fall inside the wide patch's span. The second wide patch
+    // exercises reuse of an intersection curve that was itself copied.
+    SBezier profile = SBezier::From(Vector{0.5, 0, 0.5}, {1.5, 0, 1.5});
+    auto addPatch = [&](double start, double end) {
+        SSurface cone = SSurface::FromRevolutionOf(&profile, {}, {0, 0, 1},
+                                                   start*PI/180, end*PI/180, 0, 0);
+        cones.surface.AddAndAssignId(&cone);
+    };
+    if(shortFirst) addPatch(30, 60);
+    addPatch(5, 85);
+    addPatch(5, 85);
+    addPatch(0, 90);
+    if(!shortFirst) addPatch(30, 60);
+
+    cones.MakeIntersectionCurvesAgainst(&planes, &into);
+    const SCurve *on = into.curve.FindById(source);
+    int pieces = 0;
+    bool samePwl = true;
+    for(const SCurve &curve : into.curve) {
+        if(curve.source != SCurve::Source::INTERSECTION) continue;
+        samePwl &= MatchesPwlSpan(*on, curve);
+        pieces++;
+    }
+    into.Clear();
+    planes.Clear();
+    cones.Clear();
+    SS.chordTolCalculated = savedChordTol;
+    CHECK_TRUE(pieces == 4);
+    CHECK_TRUE(samePwl);
+}
+
+TEST_CASE(short_span_added_last) {
+    CheckSharedPwl(helper, /*shortFirst=*/false);
+}
+
+TEST_CASE(short_span_added_first) {
+    CheckSharedPwl(helper, /*shortFirst=*/true);
+}

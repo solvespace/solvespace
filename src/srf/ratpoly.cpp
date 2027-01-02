@@ -510,15 +510,16 @@ void SSurface::ClosestPointTo(Vector p, Point2d *puv, bool mustConverge) {
     ClosestPointTo(p, &(puv->x), &(puv->y), mustConverge);
 }
 
-void SSurface::ClosestPointTo(Vector p, double *u, double *v, bool mustConverge) {
+void SSurface::ClosestPointTo(Vector p, double *u, double *v, bool mustConverge,
+                              double cornerTol) {
     // A few special cases first; when control points are coincident the
     // derivative goes to zero at the control points, and would result in
     // nonconvergence. We avoid that here, and also guarantee a consistent
     // (u, v) (of the infinitely many possible in one parameter).
-    if(p.Equals(ctrl[0]   [0]   )) { *u = 0; *v = 0; return; }
-    if(p.Equals(ctrl[degm][0]   )) { *u = 1; *v = 0; return; }
-    if(p.Equals(ctrl[degm][degn])) { *u = 1; *v = 1; return; }
-    if(p.Equals(ctrl[0]   [degn])) { *u = 0; *v = 1; return; }
+    if(p.Equals(ctrl[0]   [0],    cornerTol)) { *u = 0; *v = 0; return; }
+    if(p.Equals(ctrl[degm][0],    cornerTol)) { *u = 1; *v = 0; return; }
+    if(p.Equals(ctrl[degm][degn], cornerTol)) { *u = 1; *v = 1; return; }
+    if(p.Equals(ctrl[0]   [degn], cornerTol)) { *u = 0; *v = 1; return; }
 
     // And planes are trivial, so don't waste time iterating over those.
     if(degm == 1 && degn == 1) {
@@ -840,6 +841,49 @@ void SSurface::PointOnSurfaces(SSurface *s1, SSurface *s2, double *up, double *v
         }
     }
     dbp("didn't converge (three surfaces intersecting)");
+}
+
+// Where a chord crosses a plane, its hit may be closer to a different root of
+// the exact curve. Bracket the root using the parameters of the chord's ends
+// before refining, so a near-tangent crossing can't jump to another span.
+bool SSurface::RefinePlaneCrossing(const SBezier &curve, Vector a, Vector b, Point2d *uv) {
+    if(degm != 1 || degn != 1 || curve.deg <= 1) return false;
+    Vector origin = PointAt(0, 0);
+    Vector normal = NormalAt(0, 0).WithMagnitude(1);
+    auto distance = [&](Vector p) { return p.Minus(origin).Dot(normal); };
+    auto opposite = [](double x, double y) { return min(x, y) < 0 && max(x, y) > 0; };
+    double da = distance(a), db = distance(b);
+    if(!opposite(da, db) || min(fabs(da), fabs(db)) <= LENGTH_EPS ||
+       !CoincidentWithPlane(normal, normal.Dot(origin))) return false;
+
+    double ta, tb;
+    curve.ClosestPointTo(a, &ta, /*mustConverge=*/false);
+    curve.ClosestPointTo(b, &tb, /*mustConverge=*/false);
+    ta = max(0.0, min(1.0, ta));
+    tb = max(0.0, min(1.0, tb));
+    Vector pa = curve.PointAt(ta), pb = curve.PointAt(tb);
+    da = distance(pa);
+    db = distance(pb);
+    if(!pa.Equals(a) || !pb.Equals(b) || !opposite(da, db)) return false;
+
+    // Keep ta on the negative side. A small residual alone doesn't locate
+    // a shallow crossing along the curve, so bisect to parameter precision.
+    if(da > 0) swap(ta, tb);
+    for(;;) {
+        double t = (ta + tb)/2;
+        Vector p = curve.PointAt(t);
+        double d = distance(p);
+        if(EXACT(d == 0 || t == ta || t == tb)) {
+            Point2d hit;
+            ClosestPointTo(p, &hit.x, &hit.y, /*mustConverge=*/false, /*cornerTol=*/RATPOLY_EPS);
+            // A non-affine patch can clamp the projection to its boundary.
+            if(!PointAt(hit).Equals(p, RATPOLY_EPS)) return false;
+            *uv = hit;
+            return true;
+        }
+        if(d < 0) ta = t;
+        else tb = t;
+    }
 }
 
 void SSurface::PointOnCurve(const SBezier *curve, double *up, double *vp)

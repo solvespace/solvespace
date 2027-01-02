@@ -14,22 +14,33 @@ extern int FLAG;
 //-----------------------------------------------------------------------------
 // The index of the point of sc's pwl at p, a point on the curve. If there is
 // none there, one is inserted in the segment p falls on, as a vertex so that
-// cleanup leaves it.
+// cleanup leaves it. If the exact curve parameter is known, use it to select
+// the chord even if another part of the curve passes close to p.
 //-----------------------------------------------------------------------------
-static int PwlIndexAt(SCurve *sc, Vector p) {
+static int PwlIndexAt(SCurve *sc, Vector p, double param = -1) {
     for(int i = 0; i < sc->pts.n; i++) {
         if(sc->pts[i].p.Equals(p)) return i;
     }
     int best = -1;
-    double bestDist = VERY_POSITIVE;
-    for(int i = 0; i + 1 < sc->pts.n; i++) {
-        Vector a = sc->pts[i].p, d = sc->pts[i + 1].p.Minus(a);
-        double t = (p.Minus(a)).DivProjected(d);
-        if(t < 0 || t > 1) continue;
-        double dist = p.DistanceToLine(a, d);
-        if(dist < bestDist) {
+    if(param >= 0) {
+        best = 0;
+        for(int i = 1; i < sc->pts.n - 1; i++) {
+            double t;
+            sc->exact.ClosestPointTo(sc->pts[i].p, &t, /*mustConverge=*/false);
+            if(param < t) break;
             best = i;
-            bestDist = dist;
+        }
+    } else {
+        double bestDist = VERY_POSITIVE;
+        for(int i = 0; i + 1 < sc->pts.n; i++) {
+            Vector a = sc->pts[i].p, d = sc->pts[i + 1].p.Minus(a);
+            double t = (p.Minus(a)).DivProjected(d);
+            if(t < 0 || t > 1) continue;
+            double dist = p.DistanceToLine(a, d);
+            if(dist < bestDist) {
+                best = i;
+                bestDist = dist;
+            }
         }
     }
     if(best < 0) return -1;
@@ -49,13 +60,107 @@ static int PwlIndexAt(SCurve *sc, Vector p) {
     return best + 1;
 }
 
+struct ExactTrim {
+    SCurve *curve;
+    Vector start, finish;
+    double t0, t1;
+    BBox bounds;
+
+    // Parameter of a point on this trim, or -1 if the trim doesn't contain it.
+    double ParameterOf(Vector p) const {
+        if(p.Equals(start)) return t0;
+        if(p.Equals(finish)) return t1;
+        double t;
+        curve->exact.ClosestPointTo(p, &t, /*mustConverge=*/false);
+        return t0 < t && t < t1 && curve->exact.PointAt(t).Equals(p) ? t : -1;
+    }
+};
+
+static std::vector<ExactTrim> ExactTrims(SShell *shell, SShell *copies) {
+    std::vector<ExactTrim> trims;
+    for(const SSurface &face : shell->surface) {
+        for(const STrimBy &trim : face.trim) {
+            SCurve *curve = copies->curve.FindById(shell->curve.FindById(trim.curve)->newH);
+            if(!curve->isExact || curve->exact.deg < 2 || curve->pts.n < 2) continue;
+
+            Vector start  = trim.backwards ? trim.finish : trim.start;
+            Vector finish = trim.backwards ? trim.start : trim.finish;
+            ExactTrim span = {curve, start, finish, 0, 1, {}};
+            if(!start.Equals(curve->pts.First()->p))
+                curve->exact.ClosestPointTo(start, &span.t0, /*mustConverge=*/false);
+            if(!finish.Equals(curve->pts.Last()->p))
+                curve->exact.ClosestPointTo(finish, &span.t1, /*mustConverge=*/false);
+            curve->GetAxisAlignedBounding(&span.bounds.maxp, &span.bounds.minp);
+            if(0 <= span.t0 && span.t0 < span.t1 && span.t1 <= 1) trims.push_back(span);
+        }
+    }
+    return trims;
+}
+
+static bool TrimsOverlap(const ExactTrim &a, const ExactTrim &b) {
+    if(Vector::BoundingBoxesDisjoint(a.bounds.maxp, a.bounds.minp,
+                                     b.bounds.maxp, b.bounds.minp)) return false;
+
+    // The ends of an overlap are trim endpoints. Check inside that interval
+    // as well, so curves that only cross or meet at the ends don't share points.
+    double first = a.t1, last = a.t0;
+    for(Vector p : {a.start, a.finish, b.start, b.finish}) {
+        double t = a.ParameterOf(p);
+        if(t < 0 || b.ParameterOf(p) < 0) continue;
+        first = min(first, t);
+        last = max(last, t);
+    }
+    if(first >= last) return false;
+    return b.ParameterOf(a.curve->exact.PointAt((2*first + last)/3)) >= 0 &&
+           b.ParameterOf(a.curve->exact.PointAt((first + 2*last)/3)) >= 0;
+}
+
+static void ShareTrimPoints(const ExactTrim &from, const ExactTrim &to) {
+    bool inTrim = false;
+    for(const SCurvePt &pt : from.curve->pts) {
+        if(pt.p.Equals(from.start)) inTrim = true;
+        if(!inTrim) continue;
+
+        double t = to.ParameterOf(pt.p);
+        if(t >= 0) {
+            int index = PwlIndexAt(to.curve, pt.p, t);
+            if(index >= 0) to.curve->pts[index].vertex = true;
+        }
+        if(pt.p.Equals(from.finish)) break;
+    }
+}
+
+// The same curve can have different sample points on its two sides, e.g.
+// where cylinders with different seams meet. Share the samples on the split
+// copies, including the points added by splitting. Do this before generating
+// intersection curves so they can follow the synchronized trims.
+void SShell::ShareOverlappingTrims(SShell *a, SShell *b) {
+    const auto trimsA = ExactTrims(a, this), trimsB = ExactTrims(b, this);
+    for(const ExactTrim &ta : trimsA) {
+        for(const ExactTrim &tb : trimsB) {
+            if(ta.curve == tb.curve || !TrimsOverlap(ta, tb)) continue;
+            ShareTrimPoints(ta, tb);
+            ShareTrimPoints(tb, ta);
+        }
+    }
+}
+
+static void CopyPwlSpan(const SCurve &on, int first, int last, List<SCurvePt> *pts) {
+    pts->Clear();
+    pts->ReserveMore(abs(last - first) + 1);
+    int step = (last > first) ? 1 : -1;
+    for(int i = first; i != last + step; i += step) {
+        pts->Add(&on.pts[i]);
+    }
+}
+
 //-----------------------------------------------------------------------------
-// Copy the part of on's pwl from a to b, two points on the curve, to pts. The
+// Copy the part of on's pwl from a to b, two points on the curve, to copy. The
 // two curves then have the same points there. They are vertices on both, so
 // that cleanup (RemoveShortSegments()), which judges each curve by its own
 // surfaces, can't remove one but not the other.
 //-----------------------------------------------------------------------------
-static bool SharePwlBetween(SCurve *on, Vector a, Vector b, List<SCurvePt> *pts) {
+static bool SharePwlBetween(SCurve *on, Vector a, Vector b, SCurve *copy) {
     if(!on) return false;
     int ia = PwlIndexAt(on, a),
         ib = PwlIndexAt(on, b);
@@ -63,12 +168,11 @@ static bool SharePwlBetween(SCurve *on, Vector a, Vector b, List<SCurvePt> *pts)
     if(ia >= 0) ia = PwlIndexAt(on, a);
     if(ia < 0 || ib < 0 || ia == ib) return false;
 
-    pts->Clear();
-    int step = (ib > ia) ? 1 : -1;
-    for(int i = ia; i != ib + step; i += step) {
+    for(int i = min(ia, ib); i <= max(ia, ib); i++) {
         on->pts[i].vertex = true;
-        pts->Add(&(on->pts[i]));
     }
+    CopyPwlSpan(*on, ia, ib, &copy->pts);
+    copy->pwlSource = on->h;
     return true;
 }
 
@@ -100,45 +204,76 @@ static SCurve *FindExactTrimAlong(SSurface *srf, SShell *sh, const std::vector<V
 }
 
 //-----------------------------------------------------------------------------
+// The ends alone don't identify a branch. Compare both polylines, since one
+// may have few interior samples where the other bends away. Their chords can
+// differ by the chord tolerance even when they sample the same intersection.
+//-----------------------------------------------------------------------------
+static bool PwlNearPwl(const SCurvePt *first, const SCurvePt *last,
+                       const SCurvePt *otherFirst, const SCurvePt *otherLast, double tol) {
+    for(const SCurvePt *pt = first; pt <= last; pt++) {
+        bool near = false;
+        for(const SCurvePt *seg = otherFirst; seg < otherLast; seg++) {
+            Vector end = (seg + 1)->p;
+            if(!seg->p.Equals(end) && pt->p.OnLineSegment(seg->p, end, tol)) {
+                near = true;
+                break;
+            }
+        }
+        if(!near) return false;
+    }
+    return true;
+}
+
+//-----------------------------------------------------------------------------
 // We marched along the curve where srf, from the shell sh, and srfB intersect;
-// its pwl is pts. If srf already has a marched trim curve that passes through
-// both ends and lies on srfB, as where srfB is coincident with the surface that
-// srf meets there, then that's the same curve, but marched with other points.
-// Follow the pwl of that curve's copy in into instead, so that the two agree.
+// its pwl is pts. If a live trim follows the same path and lies on srfB, use
+// its split copy so that both curves have the same sample points.
 //-----------------------------------------------------------------------------
 static bool FollowMarchedCurve(SSurface *srf, SShell *sh, SSurface *srfB, SShell *into,
-                               List<SCurvePt> *pts)
+                               SCurve *copy)
 {
+    const List<SCurvePt> *pts = &copy->pts;
     Vector a = pts->First()->p,
            b = pts->Last()->p;
     std::vector<Vector> marched;
-    for(SCurvePt &pt : *pts) marched.push_back(pt.p);
+    for(const SCurvePt &pt : *pts) marched.push_back(pt.p);
     SCurve *along = FindExactTrimAlong(srf, sh, marched);
     if(along) {
         bool shared;
 #pragma omp critical(into)
         {
-            shared = SharePwlBetween(into->curve.FindByIdNoOops(along->newH), a, b, pts);
+            shared = SharePwlBetween(into->curve.FindByIdNoOops(along->newH), a, b, copy);
         }
         if(shared) return true;
     }
 
-    for(SCurve &sc : sh->curve) {
+    for(const STrimBy &trim : srf->trim) {
+        const SCurve &sc = *sh->curve.FindById(trim.curve);
         if(sc.isExact) continue;
-        if((sc.surfA != srf->h) && (sc.surfB != srf->h)) continue;
 
-        bool hasA = false, hasB = false;
-        for(SCurvePt &pt : sc.pts) {
-            if(pt.p.Equals(a)) hasA = true;
-            if(pt.p.Equals(b)) hasB = true;
+        Vector start = trim.backwards ? trim.finish : trim.start;
+        Vector finish = trim.backwards ? trim.start : trim.finish;
+        const SCurvePt *pa = NULL, *pb = NULL;
+        bool inTrim = false;
+        for(const SCurvePt &pt : sc.pts) {
+            if(pt.p.Equals(start)) inTrim = true;
+            if(!inTrim) continue;
+            if(pt.p.Equals(a)) pa = &pt;
+            if(pt.p.Equals(b)) pb = &pt;
+            if(pt.p.Equals(finish)) break;
         }
-        if(!hasA || !hasB) continue;
+        if(!pa || !pb || pa == pb) continue;
+        if(pa > pb) swap(pa, pb);
+
+        double tol = SS.ChordTolMm() + LENGTH_EPS;
+        if(!PwlNearPwl(pts->First(), pts->Last(), pa, pb, tol) ||
+           !PwlNearPwl(pa, pb, pts->First(), pts->Last(), tol)) continue;
 
         bool onB = true;
-        for(SCurvePt &pt : sc.pts) {
+        for(const SCurvePt *pt = pa; pt <= pb; pt++) {
             Point2d puv;
-            srfB->ClosestPointTo(pt.p, &puv, /*mustConverge=*/false);
-            if(!(srfB->PointAt(puv)).Equals(pt.p)) {
+            srfB->ClosestPointTo(pt->p, &puv, /*mustConverge=*/false);
+            if(!(srfB->PointAt(puv)).Equals(pt->p)) {
                 onB = false;
                 break;
             }
@@ -148,7 +283,7 @@ static bool FollowMarchedCurve(SSurface *srf, SShell *sh, SSurface *srfB, SShell
         bool shared;
 #pragma omp critical(into)
         {
-            shared = SharePwlBetween(into->curve.FindByIdNoOops(sc.newH), a, b, pts);
+            shared = SharePwlBetween(into->curve.FindByIdNoOops(sc.newH), a, b, copy);
         }
         if(shared) return true;
     }
@@ -159,8 +294,9 @@ static bool FollowMarchedCurve(SSurface *srf, SShell *sh, SSurface *srfB, SShell
 // Add the exact curve sb as the intersection of this surface and srfB. If
 // sb is a piece of the curve onCurve in into, it follows that curve's pwl,
 // with the piece's ends added to it, so that the two have the same points.
+// Returns true if the curve was added.
 //-----------------------------------------------------------------------------
-void SSurface::AddExactIntersectionCurve(SBezier *sb, SSurface *srfB,
+bool SSurface::AddExactIntersectionCurve(SBezier *sb, SSurface *srfB,
                                          SShell *agnstA, SShell *agnstB, SShell *into,
                                          hSCurve onCurve)
 {
@@ -184,12 +320,13 @@ void SSurface::AddExactIntersectionCurve(SBezier *sb, SSurface *srfB,
     // Now we have to piecewise linearize the curve. If there's already an
     // identical curve in the shell, then follow that pwl exactly, otherwise
     // calculate from scratch.
-    SCurve split, *existing = NULL;
+    SCurve split;
     SBezier sbrev = *sb;
     sbrev.Reverse();
     bool backwards = false;
 #pragma omp critical(into)
     {
+        SCurve *existing = NULL;
         for(SCurve &se : into->curve) {
             if(se.isExact) {
                 if(sb->Equals(&(se.exact))) {
@@ -204,19 +341,15 @@ void SSurface::AddExactIntersectionCurve(SBezier *sb, SSurface *srfB,
             }
         }
         if(existing) {
-            // Copy the pwl points while still in the critical section;
-            // existing points into into->curve, which reallocates when
-            // another thread adds a curve.
-            SCurvePt *v;
-            for(v = existing->pts.First(); v; v = existing->pts.NextAfter(v)) {
-                sc.pts.Add(v);
-            }
+            // Remember the original source even when following another copy.
+            sc.pwlSource = existing->pwlSource.v ? existing->pwlSource : existing->h;
+            CopyPwlSpan(*existing, 0, existing->pts.n - 1, &sc.pts);
         } else if(onCurve.v != 0) {
             SCurve *on = into->curve.FindByIdNoOops(onCurve);
-            if(SharePwlBetween(on, sb->Start(), sb->Finish(), &(sc.pts))) existing = on;
+            SharePwlBetween(on, sb->Start(), sb->Finish(), &sc);
         }
     }// end omp critical
-    if(existing) {
+    if(!sc.pts.IsEmpty()) {
         if(backwards) sc.pts.Reverse();
         split = sc;
         sc = {};
@@ -252,7 +385,7 @@ void SSurface::AddExactIntersectionCurve(SBezier *sb, SSurface *srfB,
         // Intersection curve lies entirely outside one of the surfaces, so
         // it's fake.
         split.Clear();
-        return;
+        return false;
     }
 
 #if 0
@@ -277,6 +410,7 @@ void SSurface::AddExactIntersectionCurve(SBezier *sb, SSurface *srfB,
     {
         into->curve.AddAndAssignId(&split);
     }
+    return true;
 }
 
 //-----------------------------------------------------------------------------
@@ -801,6 +935,7 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
         inters.Clear();
         lv.Clear();
     } else {
+        std::vector<SBezier> exacts;
         if((degm == 1 && degn == 1) || (b->degm == 1 && b->degn == 1)) {
             // we should only be here if just one surface is a plane because the
             // plane-plane case was already handled above. Need to check the other
@@ -819,7 +954,6 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
                 sext = this;
                 shext = agnstA;
             }
-            bool foundExact = false;
             for(SCurve &sc : shext->curve) {
                 if(sc.source == SCurve::Source::INTERSECTION) continue;
                 if(!sc.isExact) continue;
@@ -828,8 +962,9 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
                 // does it lie completely in the plane?
                 if(splane->ContainsPlaneCurve(&sc)) {
                     SBezier bezier = sc.exact;
-                    AddExactIntersectionCurve(&bezier, b, agnstA, agnstB, into);
-                    foundExact = true;
+                    if(AddExactIntersectionCurve(&bezier, b, agnstA, agnstB, into)) {
+                        exacts.push_back(bezier);
+                    }
                 }
             }
             // A trim curve of the plane may lie on the curved surface too, as
@@ -854,15 +989,11 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
                 for(SBezier &part : parts) {
                     // Each piece follows the pwl of this curve's copy in the
                     // result, so the surfaces that meet along it agree.
-                    AddExactIntersectionCurve(&part, b, agnstA, agnstB, into, sc.newH);
-                    foundExact = true;
+                    if(AddExactIntersectionCurve(&part, b, agnstA, agnstB, into, sc.newH)) {
+                        exacts.push_back(part);
+                    }
                 }
             }
-            // if we found at lest one of these we don't want to do the numerical
-            // intersection as well. Sometimes it will also find the same curve but
-            // with different PWLs and the polygon will fail to assemble.
-            if(foundExact)
-                return;
         }
 
         // Try intersecting the surfaces numerically, by a marching algorithm.
@@ -917,22 +1048,23 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
 
                 SInter *si;
                 for(si = lsi.First(); si; si = lsi.NextAfter(si)) {
-                    Vector p = si->p;
-                    double u, v;
-                    srfB->ClosestPointTo(p, &u, &v);
-                    if(sc->isExact) {
-                        srfB->PointOnCurve(&(sc->exact), &u, &v);
-                    } else {
-                        srfB->PointOnSurfaces(srfA, other, &u, &v);
+                    Point2d uv;
+                    if(!sc->isExact || !srfB->RefinePlaneCrossing(sc->exact, se->a, se->b, &uv)) {
+                        srfB->ClosestPointTo(si->p, &uv);
+                        if(sc->isExact) {
+                            srfB->PointOnCurve(&(sc->exact), &uv.x, &uv.y);
+                        } else {
+                            srfB->PointOnSurfaces(srfA, other, &uv.x, &uv.y);
+                        }
                     }
-                    p = srfB->PointAt(u, v);
+                    Vector p = srfB->PointAt(uv);
                     if(!spl.ContainsPoint(p)) {
                         SPoint sp;
                         sp.p = p;
                         // We also need the edge normal, so that we know in
                         // which direction to march.
-                        srfA->ClosestPointTo(p, &u, &v);
-                        Vector n = srfA->NormalAt(u, v);
+                        srfA->ClosestPointTo(p, &uv);
+                        Vector n = srfA->NormalAt(uv);
                         sp.auxv = n.Cross((se->b).Minus(se->a));
                         sp.auxv = (sp.auxv).WithMagnitude(1);
 
@@ -979,11 +1111,26 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
             bool reached = MarchIntersection(b, start, startv, fromTangent, &mpl, &sc.pts);
             mpl.RemoveTagged();
 
+            // Keep marching for other intersections even if we found an exact
+            // one. A second polyline along the same exact piece would make the
+            // trim polygon fail to assemble if its samples differ.
+            bool duplicate = std::any_of(exacts.begin(), exacts.end(), [&](const SBezier &curve) {
+                return std::all_of(sc.pts.begin(), sc.pts.end(), [&](const SCurvePt &pt) {
+                    double t;
+                    curve.ClosestPointTo(pt.p, &t, /*mustConverge=*/false);
+                    return curve.PointAt(max(0.0, min(1.0, t))).Equals(pt.p);
+                });
+            });
+            if(duplicate) {
+                sc.Clear();
+                continue;
+            }
+
             // And now we split and insert the curve; if it follows an existing
             // one, then that's split already.
             SCurve split;
-            if(reached && (FollowMarchedCurve(this, agnstA, b, into, &sc.pts) ||
-                           FollowMarchedCurve(b, agnstB, this, into, &sc.pts)))
+            if(reached && (FollowMarchedCurve(this, agnstA, b, into, &sc) ||
+                           FollowMarchedCurve(b, agnstB, this, into, &sc)))
             {
                 split = sc;
             } else {
@@ -997,6 +1144,33 @@ void SSurface::IntersectAgainst(SSurface *b, SShell *agnstA, SShell *agnstB,
         }
         mpl.Clear();
         spl.Clear();
+    }
+}
+
+void SShell::MakeIntersectionCurvesAgainst(SShell *agnst, SShell *into) {
+#pragma omp parallel for
+    for(int i = 0; i < surface.n; i++) {
+        SSurface *sa = &surface[i];
+        for(SSurface &sb : agnst->surface) {
+            sa->IntersectAgainst(&sb, this, agnst, into);
+        }
+    }
+
+    // Another intersection may have inserted endpoints into a source curve
+    // after we copied it. Now that all intersections are known, copy each
+    // span again so it has the same points as its source before cleanup.
+    for(SCurve &sc : into->curve) {
+        if(sc.pwlSource.v == 0) continue;
+        const SCurve *on = into->curve.FindById(sc.pwlSource);
+        auto findEnd = [&](Vector end) {
+            return std::find_if(on->pts.begin(), on->pts.end(), [&](const SCurvePt &pt) {
+                return pt.p.EqualsExactly(end);
+            });
+        };
+        const SCurvePt *first = findEnd(sc.pts.First()->p), *last = findEnd(sc.pts.Last()->p);
+        ssassert(first != on->pts.end() && last != on->pts.end(), "Missing shared curve endpoint");
+        CopyPwlSpan(*on, first - on->pts.begin(), last - on->pts.begin(), &sc.pts);
+        sc.pwlSource = {};
     }
 }
 
@@ -1057,7 +1231,9 @@ bool SSurface::ContainsPlaneCurve(SCurve *sc) const {
 //-----------------------------------------------------------------------------
 bool SSurface::PointOnPatch(Vector p, double tol) {
     double u, v;
-    ClosestPointTo(p, &u, &v, /*mustConverge=*/false);
+    // Snapping to a corner farther away than tol would make a point on
+    // the patch appear to be off it when clipping an intersection curve.
+    ClosestPointTo(p, &u, &v, /*mustConverge=*/false, /*cornerTol=*/tol);
     if(u < -tol || u > 1 + tol ||
        v < -tol || v > 1 + tol)
     {

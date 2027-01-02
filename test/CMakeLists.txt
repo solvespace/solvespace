@@ -86,11 +86,13 @@ set(testsuite_SOURCES
     group/boolean_tangent_hole/test.cpp
     group/boolean_skewed_extrude/test.cpp
     group/boolean_trim_across_seam/test.cpp
+    group/boolean_exact_and_marched/test.cpp
     group/boolean_marched_curve_again/test.cpp
     group/boolean_hole_touching_outline/test.cpp
     group/boolean_split_point_refine/test.cpp
     group/boolean_past_cylinder_end/test.cpp
     group/boolean_split_at_existing_point/test.cpp
+    group/boolean_overlapping_arcs/test.cpp
     group/boolean_split_past_patch/test.cpp
     group/boolean_tangent_at_shell_edge/test.cpp
     group/boolean_ray_near_miss/test.cpp
