@@ -75,3 +75,11 @@ TEST_CASE(near_tangent_bracketed_crossings_watertight_volume) {
 TEST_CASE(at_patch_seam_watertight_volume) {
     CheckConeCut(helper, "at-patch-seam.slvs", PI/4);
 }
+
+// A short rim edge near the seam crosses a triangle's plane, but outside
+// the triangle itself. It must not be reported as a mesh self-intersection.
+TEST_CASE(near_tangent_next_to_seam_watertight_volume) {
+    SS.chordTol = 0.1;
+    SS.maxSegments = 20;
+    CheckConeCut(helper, "near-tangent-next-to-seam.slvs", 2*PI/180);
+}
